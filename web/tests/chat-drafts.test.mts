@@ -410,7 +410,7 @@ test("/clear arms a fresh session only where T3 supports it, and the next send c
   await render(); await type("/clear"); await click(send());
   assert.equal(sends.length, 0, "older T3 never receives /clear as a prompt");
   assert.equal(textarea().value, "/clear");
-  assert.match(runtime.useApp.getState().toast ?? "", /newer T3 Code/);
+  assert.match(runtime.useApp.getState().toast ?? "", /newer Pixza Engine/);
   await runtime.act(async () => runtime.useApp.setState({ runtimeFeatures: { ...features, freshContext: true } }));
   await click(send());
   assert.equal(sends.length, 0); assert.equal(textarea().value, "");

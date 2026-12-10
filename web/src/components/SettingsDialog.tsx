@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { DEFAULT_PALETTE, PALETTES, paletteLabel } from "../lib/themes";
 import clsx from "clsx";
-import { Activity, Bell, Blocks, Bot as BotIcon, Sun, Moon, ChevronRight, Download, FlaskConical, FolderGit2, Globe, Monitor, Network, Pencil, Plug, Settings as Gear, Shield, Trash2, Upload, Vault, Palette } from "lucide-react";
+import { Activity, ArrowLeft, Bell, Blocks, Bot as BotIcon, Sun, Moon, ChevronRight, Cpu, Download, FlaskConical, FolderGit2, Globe, MessageCircle, Monitor, Network, Pencil, Plug, Settings as Gear, Shield, ShieldCheck, Trash2, Upload, Vault, Palette } from "lucide-react";
 import { Avatar } from "./Avatar";
 import { UsagePanel } from "./UsagePanel";
 import { useUsagePeak } from "./useUsagePeak";
@@ -28,15 +28,22 @@ import type { ModelSelection, Settings } from "../lib/types";
 import { saveVoiceSettings } from "../lib/voiceChat";
 import { cloudTranscription, PROVIDER_LABELS, saveCloudTranscription, type CloudProvider, type CloudTranscription, type CloudTranscriptionPatch } from "../lib/cloudSpeech";
 import { useVoiceSettings, voiceLanguageOptions } from "./voiceSettings";
+import { browserExtApi, type BrowserExtStatus } from "../lib/browserExt";
+import { ChannelsPane, FailoverChainSettings } from "./Phase3Settings";
+import { ProvidersPane } from "./ProvidersPane";
+import { PairDeviceSection, SecurityAuditPane } from "./Phase4Settings";
 
 const PANES = [
   { id: "general", label: "General", icon: <Gear size={16} /> },
+  { id: "models", label: "Models & Providers", icon: <Cpu size={16} /> },
   { id: "bots", label: "Bots", icon: <BotIcon size={16} /> },
   { id: "appearance", label: "Appearance", icon: <Palette size={16} /> },
   { id: "computer", label: "Computer", icon: <Monitor size={16} /> },
   { id: "machines", label: "Machines", icon: <Network size={16} /> },
   { id: "mcp", label: "MCP servers", icon: <Blocks size={16} /> },
+  { id: "channels", label: "Channels", icon: <MessageCircle size={16} /> },
   { id: "permissions", label: "Permissions", icon: <Shield size={16} /> },
+  { id: "security", label: "Security & Audit", icon: <ShieldCheck size={16} /> },
   { id: "notifications", label: "Notifications", icon: <Bell size={16} /> },
   { id: "vault", label: "Vault", icon: <Vault size={16} /> },
   { id: "access", label: "Remote access", icon: <Globe size={16} /> },
@@ -75,9 +82,17 @@ export function SettingsDialog() {
   };
   return (
     <SettingsSave.Provider value={save}>
-      <Modal onClose={() => openDialog(null)} title={pane === "overview" ? <span className="sr-only">Settings</span> : pane === "vault" ? "Vault" : pane === "usage" ? "Usage" : pane === "appearance" ? "Appearance" : pane === "account" ? "Account" : pane === "timezone" ? "Time Zone" : pane === "models" ? "Models" : PANES.find((p) => p.id === pane)?.label ?? "Settings"} onBack={pane !== "overview" ? () => navigatePane("overview") : undefined} className={`settings-modal h-[min(640px,88vh)] w-[min(880px,94vw)] ${pane === "appearance" ? "settings-appearance" : ""}`}>
-        <div className="relative flex h-full min-h-0 flex-col sm:flex-row">
-          <nav aria-label="Settings categories" className="settings-nav scroll-thin flex shrink-0 gap-1 overflow-x-auto border-b border-line p-2 pr-12 sm:block sm:w-[200px] sm:overflow-visible sm:border-r sm:border-b-0 sm:p-3">
+      <Modal onClose={() => openDialog(null)} title={pane === "overview" ? "Settings" : pane === "vault" ? "Vault" : pane === "usage" ? "Usage" : pane === "appearance" ? "Appearance" : pane === "account" ? "Account" : pane === "timezone" ? "Time Zone" : pane === "models" ? "Models & Providers" : PANES.find((p) => p.id === pane)?.label ?? "Settings"} onBack={() => pane !== "overview" ? navigatePane("overview") : openDialog(null)} backdropClassName="settings-fullscreen-backdrop" className={`settings-modal settings-fullscreen h-[min(640px,88vh)] w-[min(880px,94vw)] ${pane === "appearance" ? "settings-appearance" : ""}`}>
+        <div className="relative flex min-h-0 flex-1 flex-col sm:flex-row">
+          <nav aria-label="Settings categories" className="settings-nav scroll-thin flex shrink-0 gap-1 overflow-x-auto border-b border-line p-2 pr-12 sm:block sm:w-[232px] sm:overflow-y-auto sm:border-r sm:border-b-0 sm:p-3">
+            <button
+              type="button"
+              onClick={() => openDialog(null)}
+              className="mb-2 hidden h-9 w-full items-center gap-2 rounded-[10px] border border-line bg-elevated/80 px-2.5 text-[13px] font-medium text-fg transition-colors hover:border-line-strong hover:bg-hover sm:flex"
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span>Back to Pixza Bot</span>
+            </button>
             {PANES.map((p) => (
               <button key={p.id} onClick={() => navigatePane(p.id)} aria-current={pane === p.id ? "page" : undefined}
                 className={clsx("flex h-9 shrink-0 items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] sm:w-full", pane === p.id ? "bg-active" : "hover:bg-hover")}>
@@ -90,26 +105,30 @@ export function SettingsDialog() {
             {pending && <div role="status" className="shrink-0 px-4 py-2 text-[13px] text-muted">Saving…</div>}
             {error && <div role="alert" className="shrink-0 px-4 py-2 text-[13px] text-danger">Couldn't save: {error}</div>}
             <div ref={content} key={pane} className="settings-content scroll-thin min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-6">
+              <div className="mx-auto w-full max-w-[920px]">
               {!settings ? <div role="status" className="grid h-32 place-items-center"><Spinner /></div> : <fieldset disabled={pending} className="min-w-0">
                 {pane === "overview" && <SettingsHome s={settings} onPane={navigatePane} onApps={() => setApps(true)} onSkills={() => setSkills(true)} />}
                 {pane === "general" && <General s={settings} />}
                 {pane === "account" && <General s={settings} accountOnly />}
                 {pane === "timezone" && <TimeZoneSettings s={settings} />}
-                {pane === "models" && <Group><ModelRows s={settings} /></Group>}
+                {pane === "models" && <><ProvidersPane /><Group><ModelRows s={settings} /></Group><FailoverChainSettings /></>}
+                {pane === "channels" && <ChannelsPane />}
                 {pane === "computer" && <Computer s={settings} />}
                 {pane === "bots" && <BotsPane />}
                 {pane === "machines" && <MachinesPane save={save} />}
                 {pane === "mcp" && <McpServersPane />}
                 {pane === "permissions" && <Permissions s={settings} />}
+                {pane === "security" && <SecurityAuditPane />}
                 {pane === "notifications" && <NotificationsPane />}
                 {pane === "vault" && <VaultPane />}
-                {pane === "access" && <RemoteAccessPane />}
+                {pane === "access" && <><RemoteAccessPane /><PairDeviceSection /></>}
                 {pane === "updates" && <UpdatesPane t3={<T3Version />} />}
                 {pane === "beta" && <Beta s={settings} />}
                 {pane === "usage-stats" && <UsageStatsPane />}
                 {pane === "usage" && <UsagePanel />}
                 {pane === "appearance" && <Appearance s={settings} />}
               </fieldset>}
+              </div>
             </div>
           </div>
         </div>
@@ -145,11 +164,13 @@ function SettingsHome({ s, onApps, onSkills, onPane: pane }: { s: Settings; onAp
       <SettingsHomeLink title="Permissions" description={`${s.autoReview !== false ? "Auto-review" : "Full access"} · ${rules} rules`} onClick={() => pane("permissions")} />
       <Row title="Set Time Zone Automatically" desc="Use this device’s time zone in Bot settings."><Switch checked={!s.timezone} onChange={(auto) => save({ timezone: auto ? "" : timezone })} label="Set Time Zone Automatically" /></Row>
       <SettingsHomeLink title="Time Zone" detail={timezone} disabled={!s.timezone} onClick={() => pane("timezone")} />
-      <SettingsHomeLink title="Models" description="Default, backup and avatar drawing models" onClick={() => pane("models")} />
+      <SettingsHomeLink title="Models & Providers" description="AI runtimes (Claude, Codex, Hermes, OpenCode, Gemini), default model & failover" onClick={() => pane("models")} />
       <SettingsHomeLink title="Bots" description="Make a Bot from one of your projects" onClick={() => pane("bots")} />
       <SettingsHomeLink title="Bot Computer" onClick={() => pane("computer")} />
       <SettingsHomeLink title="Machines" description="Your linked computers and where coding work runs" onClick={() => pane("machines")} />
       <SettingsHomeLink title="MCP servers" description="Tools your Bots use, and their sign-ins" onClick={() => pane("mcp")} />
+      <SettingsHomeLink title="Channels" description="WhatsApp bridge, Telegram, Slack, and Discord" onClick={() => pane("channels")} />
+      <SettingsHomeLink title="Security & Audit" description="Team roles, RBAC accounts, and audit export" onClick={() => pane("security")} />
     </Group>
     <Group title="Voice">
       <Row title="Voice language" desc="Used for dictation and voice calls.">
@@ -159,7 +180,7 @@ function SettingsHome({ s, onApps, onSkills, onPane: pane }: { s: Settings; onAp
     </Group>
     <Group><SettingsHomeLink title="Appearance" detail={`${s.theme === "system" ? "System" : s.theme === "dark" ? "Dark" : "Light"} · ${paletteLabel(s.palette)}`} onClick={() => pane("appearance")} /></Group>
     <Group><SettingsHomeLink title="Notifications" description="Push on this device, devices and a test notification" onClick={() => pane("notifications")} /></Group>
-    <Group><SettingsHomeLink title="Remote access" description="Open Threebot on your phone and other computers" onClick={() => pane("access")} /></Group>
+    <Group><SettingsHomeLink title="Remote access" description="Open Pixza Bot on your phone and other computers" onClick={() => pane("access")} /></Group>
     <Group><SettingsHomeLink title="Skills" onClick={onSkills} /><SettingsHomeLink title="Updates" detail={update ? `${update.version} available` : undefined} onClick={() => pane("updates")} /><SettingsHomeLink title="Beta" description="Try experimental features" onClick={() => pane("beta")} /><SettingsHomeLink title="Usage stats" description="Anonymous, off unless you turn them on" onClick={() => pane("usage-stats")} /></Group>
     <Group><SettingsHomeLink title={signingOut ? "Signing out…" : "Sign Out"} disabled={signingOut} onClick={() => void signOut()} /></Group>
   </div>;
@@ -239,7 +260,7 @@ function CloudDictationRows() {
   if (!state) return null;
   const provider = picked === undefined ? state.provider : picked;
   return <>
-    <Row title={<span className="inline-flex items-center gap-2">Transcribe with OpenAI or Gemini<span className="rounded-full border border-line px-1.5 text-[11px] leading-[18px] text-muted">Beta</span></span>} desc="Dictation records here and the gateway sends the audio to the provider you pick. Better with mixed languages (it expects your voice language and English). Off keeps the browser or T3 Code.">
+    <Row title={<span className="inline-flex items-center gap-2">Transcribe with OpenAI or Gemini<span className="rounded-full border border-line px-1.5 text-[11px] leading-[18px] text-muted">Beta</span></span>} desc="Dictation records here and the gateway sends the audio to the provider you pick. Better with mixed languages (it expects your voice language and English). Off keeps the browser or Pixza Engine.">
       <Select<"" | CloudProvider> label="Cloud transcription" value={provider ?? ""} onChange={(value) => {
         const next = value || null;
         setPicked(next);
@@ -264,15 +285,15 @@ function T3DictationRow() {
   const available = useApp((state) => state.runtimeFeatures.voiceTranscription);
   const voiceSettings = useVoiceSettings();
   if (!available) return null;
-  return <Row title="Transcribe on T3 Code" desc="Dictation records here and your T3 Code server transcribes it, then discards the audio. Used automatically when this browser has no voice input.">
-    <Switch checked={voiceSettings.t3} onChange={(t3) => saveVoiceSettings({ t3 })} label="Transcribe on T3 Code" />
+  return <Row title="Transcribe on Pixza Engine" desc="Dictation records here and your Pixza Engine server transcribes it, then discards the audio. Used automatically when this browser has no voice input.">
+    <Switch checked={voiceSettings.t3} onChange={(t3) => saveVoiceSettings({ t3 })} label="Transcribe on Pixza Engine" />
   </Row>;
 }
 
 function BackupModelRow() {
   const fallback = useApp((state) => state.fallbackModel);
   const change = (selection: ModelSelection | null) => saveFallbackModel(selection).catch((error) => toast(error instanceof Error ? error.message : "Couldn't save the backup model"));
-  return <Row title="Backup model" desc="T3 uses it for new threads when the default model is out of usage. Routines in their own conversation keep their model.">
+  return <Row title="Backup model" desc="Pixza Engine uses it for new threads when the default model is out of usage. Routines in their own conversation keep their model.">
     <div className="backup-model-actions flex items-center gap-2">
       <ModelPicker value={fallback} onChange={(selection) => void change(selection)} />
       {fallback && <Pill variant="ghost" onClick={() => void change(null)}>Turn off</Pill>}
@@ -299,7 +320,7 @@ function TimeZoneSettings({ s }: { s: Settings }) {
   const save = useContext(SettingsSave);
   const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : ["UTC"];
   const options = [...new Set([s.timezone, "UTC", ...zones])].filter(Boolean).map((zone): [string, string] => [zone, zone]);
-  return <Group><Row title="Time Zone" desc="Display preference. T3 routines use the server’s time zone."><Select label="Time Zone" value={s.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone} onChange={(timezone) => save({ timezone })} options={options} /></Row></Group>;
+  return <Group><Row title="Time Zone" desc="Display preference. Pixza Engine routines use the server’s time zone."><Select label="Time Zone" value={s.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone} onChange={(timezone) => save({ timezone })} options={options} /></Row></Group>;
 }
 
 function Appearance({ s }: { s: Settings }) {
@@ -393,12 +414,12 @@ function RuleEditor({ draft, setDraft, commit, cancel, placeholder, saveLabel }:
 
 /** Why this device cannot enable push, in the order the browser hits the walls. */
 function pushBlocker(status: PushDeviceStatus): string {
-  if (!status.secure) return "Push needs HTTPS. Open Threebot through its HTTPS address (Tailscale or Cloudflare).";
+  if (!status.secure) return "Push needs HTTPS. Open Pixza Bot through its HTTPS address (Tailscale or Cloudflare).";
   if (!status.supported) {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
       || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     return ios
-      ? "On iPhone and iPad, add Threebot to the Home Screen first, then open it from there."
+      ? "On iPhone and iPad, add Pixza Bot to the Home Screen first, then open it from there."
       : "This browser cannot receive push notifications; it still shows page notifications while open.";
   }
   if (status.permission === "denied") return "Notifications are blocked for this site. Allow them in the browser's settings, then come back.";
@@ -465,7 +486,7 @@ function NotificationsPane() {
   const blocker = pushBlocker(status);
   return (
     <>
-      <p className="mb-5 text-[13px] leading-6 text-muted">Push reaches this browser or installed app when Threebot is closed. Each Bot has its own Notifications switch in Details.</p>
+      <p className="mb-5 text-[13px] leading-6 text-muted">Push reaches this browser or installed app when Pixza Bot is closed. Each Bot has its own Notifications switch in Details.</p>
       {blocker && <div role="status" className="mb-5 rounded-xl bg-active p-3.5 text-[13px] leading-5 text-muted">{blocker}</div>}
       <Group title="This device">
         <Row title="Push notifications" desc={!status.secure || !status.supported ? "Unavailable on this device." : status.subscribed ? "On for this device." : "Off for this device."}>
@@ -522,8 +543,8 @@ function Permissions({ s }: { s: Settings }) {
 /** Experimental features, each with its own switch. Saved on the server: they change what Bots get. */
 const BETA_FEATURES = [
   { key: "projects", title: "Projects board", desc: "A live board of your projects, to-dos, machines and what runs where, kept up to date by you and your Bots." },
-  { key: "settleBotThreads", title: "Settle Bot threads in T3 Code", desc: "Keeps T3 Code's sidebar for your own threads. Bot threads, their subagents and their routines are settled once they go quiet; a new message wakes one as usual. Threebot still shows every Bot." },
-  { key: "profiles", title: "User profiles", desc: "Separate profiles on this computer, each with its own Bots, rooms, settings and Vault and its own T3 Code environment. Adds a profile switcher to the sidebar. Profiles open only on this device." },
+  { key: "settleBotThreads", title: "Auto-settle Bot background threads", desc: "Keeps the runtime sidebar focused on your own threads. Bot threads, subagents, and routines settle once quiet; new messages wake them automatically. Pixza Bot still shows every Bot." },
+  { key: "profiles", title: "User profiles", desc: "Separate profiles on this computer, each with its own Bots, rooms, settings, Vault, and Pixza Engine environment. Adds a profile switcher to the sidebar." },
 ] as const;
 /** The other profiles answer at <id>.threebot.localhost; only the default profile turns profiles on or off. */
 const onOtherProfile = () => location.hostname.endsWith(".threebot.localhost");
@@ -585,14 +606,15 @@ function Computer({ s }: { s: Settings }) {
           <span className={clsx("shrink-0 rounded-full px-2.5 py-1 text-[12px]", connection === "open" ? "bg-success/15 text-success" : "bg-attention/15 text-attention")}>{connection === "open" ? "Connected" : connection === "connecting" ? "Connecting" : "Disconnected"}</span>
         </Row>
         <Row title="Bots folder" desc={botsRoot || "Not reported"} />
-        <Row title="Agent runtime" desc={state.kind === "loading" ? "Loading…" : state.kind === "ready" ? `T3 Code ${state.value.serverVersion}` : "Unavailable"} />
+        <Row title="Agent runtime" desc={state.kind === "loading" ? "Loading…" : state.kind === "ready" ? `Pixza Engine ${state.value.serverVersion}` : "Unavailable"} />
       </Group>
       <RemoteDesktop desktop={s.desktop ?? null} />
+      <ChromeExtensionSettings />
     </>
   );
 }
 
-/** A desktop the Bots share (for example noVNC), shown in the Computer view instead of T3's browser. */
+/** A desktop the Bots share (for example noVNC), shown in the Computer view instead of Pixza's browser. */
 function RemoteDesktop({ desktop }: { desktop: Settings["desktop"] }) {
   const save = useContext(SettingsSave);
   const [url, setUrl] = useState(desktop?.url ?? "");
@@ -602,14 +624,108 @@ function RemoteDesktop({ desktop }: { desktop: Settings["desktop"] }) {
   return (
     <Group title="Remote desktop">
       <div className="space-y-3 px-4 py-3.5 text-[13px]">
-        <p className="text-muted">Show a desktop your Bots share, such as noVNC on a virtual screen, in the Computer view instead of T3's browser. The note goes into every Bot's instructions.</p>
+        <p className="text-muted">Show a desktop your Bots share, such as noVNC on a virtual screen, in the Computer view instead of the built-in browser. The note goes into every Bot's instructions.</p>
         <input aria-label="Remote desktop address" type="url" inputMode="url" autoComplete="off" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://my-server.ts.net:6080/vnc.html?autoconnect=1&resize=scale" className="h-9 w-full rounded-lg border border-line bg-elevated px-2.5 outline-none" />
         <textarea aria-label="How Bots drive the remote desktop" value={howTo} onChange={(e) => setHowTo(e.target.value)} rows={4} placeholder="How Bots drive it, e.g. Chrome over CDP at http://127.0.0.1:9333; other apps with DISPLAY=:20 xdotool and scrot." className="w-full rounded-lg border border-line bg-elevated px-2.5 py-2 outline-none" />
         <div className="flex gap-2">
           <Pill variant="soft" disabled={!url.trim() || !changed} onClick={() => void save({ desktop: { url: url.trim(), howTo: howTo.trim() } })}>Save</Pill>
-          {desktop && <Pill variant="soft" onClick={() => void save({ desktop: null })}>Use T3's browser</Pill>}
+          {desktop && <Pill variant="soft" onClick={() => void save({ desktop: null })}>Use built-in browser</Pill>}
         </div>
       </div>
+    </Group>
+  );
+}
+
+function ChromeExtensionSettings() {
+  const [ext, setExt] = useState<BrowserExtStatus | null>(null);
+  const [newToken, setNewToken] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const refresh = async () => {
+    try {
+      setExt(await browserExtApi.status());
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Couldn't load Chrome extension status.");
+    }
+  };
+
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => { void refresh(); }, 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const createToken = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const created = await browserExtApi.createToken("Chrome Extension");
+      setNewToken(created.token);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Couldn't create pairing token.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Group title="Chrome Browser Extension">
+      <Row
+        title={ext?.connected ? `Connected (${ext.tabs.length} tab${ext.tabs.length === 1 ? "" : "s"})` : "Not connected"}
+        desc="Load extensions/chrome unpacked in Chrome and pair with a token so Bots can read or act on your live tabs."
+      >
+        <Pill variant="soft" disabled={busy} onClick={() => void createToken()}>Create pairing token</Pill>
+      </Row>
+      {newToken && (
+        <div className="space-y-2 border-t border-line px-4 py-3 text-[12.5px]">
+          <p className="text-muted">Copy this token now (shown once) and paste it into the Chrome side panel:</p>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 truncate rounded-lg bg-elevated px-2.5 py-1.5 font-mono text-[12px]">{newToken}</code>
+            <Pill variant="soft" onClick={() => void navigator.clipboard?.writeText(newToken).then(() => toast("Pairing token copied"))}>Copy</Pill>
+          </div>
+        </div>
+      )}
+      {ext && ext.pending.length > 0 && (
+        <div className="space-y-2 border-t border-line px-4 py-3 text-[12.5px]">
+          <div className="font-medium text-attention">Pending site approvals</div>
+          {ext.pending.map((item) => (
+            <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-elevated p-2">
+              <span className="min-w-0 flex-1 truncate">{item.origin} ({item.action})</span>
+              <div className="flex gap-1.5">
+                <Pill variant="soft" onClick={() => void browserExtApi.resolveApproval(item.id, "once").then(refresh)}>Once</Pill>
+                <Pill onClick={() => void browserExtApi.resolveApproval(item.id, "allow").then(refresh)}>Always allow</Pill>
+                <Pill variant="danger" onClick={() => void browserExtApi.resolveApproval(item.id, "deny").then(refresh)}>Block</Pill>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {ext && ext.tokens.length > 0 && (
+        <div className="space-y-1.5 border-t border-line px-4 py-3 text-[12.5px]">
+          <div className="font-medium text-muted">Pairing tokens</div>
+          {ext.tokens.map((tok) => (
+            <div key={tok.id} className="flex items-center justify-between gap-2">
+              <span className="truncate">{tok.label} · {tok.id}</span>
+              <Pill variant="ghost" onClick={() => void browserExtApi.revokeToken(tok.id).then(refresh)}>Revoke</Pill>
+            </div>
+          ))}
+        </div>
+      )}
+      {ext && ext.permissions.length > 0 && (
+        <div className="space-y-1.5 border-t border-line px-4 py-3 text-[12.5px]">
+          <div className="font-medium text-muted">Site permissions</div>
+          {ext.permissions.map((perm) => (
+            <div key={perm.origin} className="flex items-center justify-between gap-2">
+              <span className="truncate">{perm.origin} · {perm.decision}</span>
+              <Pill variant="ghost" onClick={() => void browserExtApi.deletePermission(perm.origin).then(refresh)}>Remove</Pill>
+            </div>
+          ))}
+        </div>
+      )}
+      {error && <p role="alert" className="px-4 pb-3 text-[12.5px] text-danger">{error}</p>}
     </Group>
   );
 }
@@ -633,7 +749,7 @@ function BotsPane() {
       <Group>
         <button onClick={() => openDialog("adopt-project")} className="settings-adopt flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-hover">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-active"><FolderGit2 size={17} /></span>
-          <span className="min-w-0 flex-1"><span className="block text-[14.5px]">Make a Bot from a project</span><span className="mt-0.5 block text-[13px] text-muted">Pick one of this computer's T3 projects. The Bot works in its folder, and git never sees its files.</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[14.5px]">Make a Bot from a project</span><span className="mt-0.5 block text-[13px] text-muted">Pick one of this computer's workspace projects. The Bot works in its folder, and git never sees its files.</span></span>
           <ChevronRight size={18} className="shrink-0 text-muted" />
         </button>
         {/* Same ZIP flow as New Bot's Import Bot…, so both entry points share the dialog. */}
@@ -646,7 +762,7 @@ function BotsPane() {
           className="settings-import flex min-h-11 w-full items-center gap-3 border-t border-line px-5 py-3.5 text-left hover:bg-hover"
         >
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-active"><Upload size={17} /></span>
-          <span className="min-w-0 flex-1"><span className="block text-[14.5px]">Import Bot…</span><span id={importDescription} className="mt-0.5 block text-[13px] leading-5 text-muted">Create a Bot from a ZIP exported from another Threebot. You review its instructions, memory and skills before anything is written.</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[14.5px]">Import Bot…</span><span id={importDescription} className="mt-0.5 block text-[13px] leading-5 text-muted">Create a Bot from a ZIP exported from another Pixza Bot. You review its instructions, memory and skills before anything is written.</span></span>
           <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-muted" />
         </button>
       </Group>
@@ -671,7 +787,7 @@ function T3Version() {
   const { state, retry } = useEnvironment();
   return <>
     {state.kind === "error" && <EnvironmentError retry={retry} />}
-    <Row title="T3 Code" desc={state.kind === "loading" ? "Loading…" : state.kind === "ready" ? `Server ${state.value.serverVersion} · protocol ${state.value.protocol}` : "Unavailable"}>
+    <Row title="Pixza Engine" desc={state.kind === "loading" ? "Loading…" : state.kind === "ready" ? `Server ${state.value.serverVersion} · protocol ${state.value.protocol}` : "Unavailable"}>
       <BotIcon size={15} className="shrink-0 text-muted" />
     </Row>
   </>;

@@ -31,7 +31,7 @@ export function notificationContent(payload: NotificationPayload): NotificationC
   };
   if (typeof payload.badge === "string" && payload.badge) options.badge = payload.badge;
   if (typeof payload.timestamp === "number" && Number.isFinite(payload.timestamp)) options.timestamp = payload.timestamp;
-  return { title: typeof payload.title === "string" && payload.title ? payload.title : "Threebot", options };
+  return { title: typeof payload.title === "string" && payload.title ? payload.title : "Pixza Bot", options };
 }
 
 /** One notification per conversation for something that needs the user; one per Bot for a completion. */

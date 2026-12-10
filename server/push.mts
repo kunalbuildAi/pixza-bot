@@ -731,12 +731,12 @@ export function createPushNotifier({
             // streams: an alert attributed from the old snapshot could name the wrong routine.
             taskStream.done.then(() => {
               routineTasks = [];
-              if (!stopped) log("push: T3 task stream ended; reconnecting");
+              if (!stopped) log("push: Pixza Engine task stream ended; reconnecting");
               try { stream?.cancel(); } catch {}
               wake();
             }, (error) => {
               routineTasks = [];
-              if (!stopped) log(`push: T3 task stream ended: ${(error as Error).message}`);
+              if (!stopped) log(`push: Pixza Engine task stream ended: ${(error as Error).message}`);
               try { stream?.cancel(); } catch {}
               fail(error);
             });
@@ -745,7 +745,7 @@ export function createPushNotifier({
           stream.done.then(wake, fail);
         });
       } catch (error) {
-        if (!stopped) log(`push: T3 shell stream ended: ${(error as Error).message}`);
+        if (!stopped) log(`push: Pixza Engine shell stream ended: ${(error as Error).message}`);
       } finally {
         stream = null;
         try { taskStream?.cancel(); } catch {}

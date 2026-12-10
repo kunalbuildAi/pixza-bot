@@ -208,7 +208,7 @@ function CopyFromMachine({ taken, onCopy }: { taken: string[]; onCopy: (copy: { 
       {open === machine.environmentId && <div className="px-4 pb-3">
         {error ? <p role="alert" className="text-[13px] text-danger">{error}</p>
           : servers === null ? <div role="status" className="py-2"><Spinner /></div>
-          : servers === "unsupported" ? <p className="text-[13px] text-muted">That machine's T3 Code can't share its MCP servers.</p>
+          : servers === "unsupported" ? <p className="text-[13px] text-muted">That machine's Pixza Engine can't share its MCP servers.</p>
           : !Object.keys(servers).length ? <p className="text-[13px] text-muted">No MCP servers there.</p>
           : Object.keys(servers).sort().map((name) => <div key={name} className="flex items-center gap-3 py-1.5">
             <McpServerIcon icon={icons[name] ?? found[name]} command={servers[name].command !== undefined} size={24} />
@@ -222,7 +222,7 @@ function CopyFromMachine({ taken, onCopy }: { taken: string[]; onCopy: (copy: { 
 }
 
 function Unsupported({ machine }: { machine?: string }) {
-  return <p className="px-1 text-[13px] leading-5 text-muted">{machine ? `T3 Code on ${machine} can't manage MCP servers. Update it there to add servers.` : "This T3 Code can't manage MCP servers. Update T3 Code to add servers here."}</p>;
+  return <p className="px-1 text-[13px] leading-5 text-muted">{machine ? `Pixza Engine on ${machine} can't manage MCP servers. Update it there to add servers.` : "This Pixza Engine can't manage MCP servers. Update Pixza Engine to add servers here."}</p>;
 }
 
 /** `children` sit between the server and its switch: the gateway's Sign in or Sign out. */
@@ -352,7 +352,7 @@ function ServerEditor({ name: existing, icon, initialName, server, taken, list, 
   // "Save anyway" next to the message, because saving an offline or not-yet-signed-in server is still allowed.
   const [problem, setProblem] = useState<{ tone: "error" | "sign-in"; text: string; saveAnyway?: boolean } | null>(null);
   const nameError = !existing && name && (!/^[a-z][a-z0-9_-]{0,47}$/.test(name) ? "Lowercase letters, digits, - and _, starting with a letter."
-    : name === "t3-code" || name === "t3-code-direct" ? "That name is T3 Code's own." : taken.includes(name) ? "A server already has this name." : "");
+    : name === "t3-code" || name === "t3-code-direct" ? "That name is reserved by Pixza Engine." : taken.includes(name) ? "A server already has this name." : "");
   const update = (id: number, patch: Partial<Variable>) => setVariables((list) => list.map((v) => (v.id === id ? { ...v, ...patch } : v)));
   const valueOf = (v: Variable): McpValueInput | null => v.stored ? { stored: true } : v.secret ? (v.value ? { secret: v.value } : null) : v.value;
 
@@ -471,7 +471,7 @@ function ServerEditor({ name: existing, icon, initialName, server, taken, list, 
         </div>
         <Pill type="submit" disabled={!ready || busy || checking} className="min-h-11 w-full justify-center sm:w-auto">{busy ? "Saving…" : enabled ? "Verify & save" : "Save"}</Pill>
       </div>
-      <p className="text-[12px] leading-5 text-muted"><Lock size={12} className="mr-1 inline align-[-1px]" />Secrets go to T3 Code's secret store{machine ? ` on ${machine}` : ""}. Threebot never shows them again.</p>
+      <p className="text-[12px] leading-5 text-muted"><Lock size={12} className="mr-1 inline align-[-1px]" />Secrets go to Pixza Engine's secret store{machine ? ` on ${machine}` : ""}. Pixza Bot never shows them again.</p>
     </form>
   </Modal>;
 }
@@ -616,7 +616,7 @@ function SignInDialog({ server, icon, flow, elsewhere, onClose }: { server: stri
     <form className="dialog-body flex flex-1 flex-col gap-4 p-4 sm:p-5" onSubmit={(e) => { e.preventDefault(); if (callback.trim() && !busy) void finish(); }}>
       {!url && busy && <div role="status" className="flex items-center gap-2 text-[13px] text-muted"><Spinner /> Starting the sign-in…</div>}
       {url && <>
-        <p className="text-[13.5px] leading-5">Approve access on the sign-in page.{!paste && " Threebot finishes the sign-in when you're done."}</p>
+        <p className="text-[13.5px] leading-5">Approve access on the sign-in page.{!paste && " Pixza Bot finishes the sign-in when you're done."}</p>
         <a href={url} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)} className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-pill text-[13.5px] font-medium text-pill-fg">Open sign-in page <ExternalLink size={14} /></a>
         {opened && !paste && <div role="status" className="flex items-center gap-2 text-[13px] text-muted"><Spinner /> Waiting for you to approve…</div>}
         {paste ? <div className="flex flex-col gap-2">

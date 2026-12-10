@@ -89,6 +89,9 @@ export type State = {
   previews: Record<string, ThreadPreview>;
   threadMeta: Record<string, ThreadMeta>;
   providers: Provider[];
+  allProviders: Provider[];
+  providerInstances: Record<string, Record<string, unknown>>;
+  textGenerators: Record<string, Record<string, unknown>>;
   /** T3's per-provider hidden models and model order (`server.getConfig().settings`). */
   providerModelPreferences: ProviderModelPreferences;
   /** Model picker favorites, kept in this browser. */
@@ -119,7 +122,7 @@ export type State = {
   toast: string | null;
   /** A link shown after the toast's text, such as release notes. `open` handles it in the app instead. */
   toastLink: ToastLink | null;
-  page: "projects" | "map" | "room" | "work" | null;
+  page: "projects" | "map" | "room" | "work" | "marketplace" | null;
   projectItemId: string | null;
   /** Rooms: summaries for the sidebar, and the open room view. */
   rooms: Record<string, RoomSummary>;
@@ -161,6 +164,9 @@ export const useApp = create<State>(() => ({
   previews: loadPreviews(),
   threadMeta: {},
   providers: [],
+  allProviders: [],
+  providerInstances: {},
+  textGenerators: {},
   providerModelPreferences: {},
   tasks: [],
   routineAlerts: {},

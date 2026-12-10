@@ -298,5 +298,5 @@ test("a request newer than this client and an unknown item never go invisible", 
   assert.match(document.body.textContent, /Image generation\s*· Done/);
   await act(async () => root.render(h(TimelineLine, { entry: { kind: "timeline", id: "n", icon: "notice", text: "Build finished", detail: "a\nb", truncated: true }, bot: { slug: "lab" }, threadId: "thread-1" })));
   await click(button("Details"));
-  assert.match(document.body.textContent, /Shortened\. The full text is in T3 Code\./);
+  assert.match(document.body.textContent, /Shortened\. The full text is in Pixza Engine\./);
 });

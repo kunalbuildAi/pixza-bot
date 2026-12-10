@@ -24,10 +24,10 @@ function ago(at: string | null) {
 }
 
 const ROUTE: Record<Machine["route"], string> = {
-  local: "Threebot runs here",
+  local: "Pixza Bot runs here",
   direct: "Direct: live threads, files, MCP & handoffs",
-  linked: "Through T3's link: read and message threads",
-  none: "Not linked yet (link in T3 Code or pair directly)",
+  linked: "Through peer link: read and message threads",
+  none: "Not linked yet (link in Pixza Engine or pair directly)",
 };
 
 /** A machine select for "Where coding work runs": this machine, or one T3 links. */
@@ -98,7 +98,7 @@ function PairRow({ machine }: { machine: Machine }) {
   }
   if (machine.canAutoPair) {
     return <div className="flex items-center gap-1.5">
-      <Pill variant="soft" disabled={busy} onClick={() => void autoPair()} title="Connect directly using T3's peer link (no code needed)">
+      <Pill variant="soft" disabled={busy} onClick={() => void autoPair()} title="Connect directly using Pixza peer link (no code needed)">
         <Sparkles size={13} /> {busy ? "Connecting…" : "Connect"}
       </Pill>
     </div>;
@@ -110,8 +110,8 @@ function MachineRow({ machine }: { machine: Machine }) {
   const Icon = machine.laptop ? Laptop : Server;
   const details = [
     machine.local ? "This machine" : machine.status === "online" ? "Seen just now" : `Last seen ${ago(machine.lastSeenAt).toLowerCase()}`,
-    machine.t3Version ? `T3 Code ${machine.t3Version}` : "T3 version unknown",
-    machine.threebotVersion ? `Threebot ${machine.threebotVersion}` : machine.local ? null : "No Threebot detected",
+    machine.t3Version ? `Pixza Engine ${machine.t3Version}` : "Engine version unknown",
+    machine.threebotVersion ? `Pixza Bot ${machine.threebotVersion}` : machine.local ? null : "No Pixza Bot detected",
     machine.tailscaleHost ? "Tailscale" : null,
     machine.canHandoff ? "Handoff ready" : null,
   ].filter(Boolean).join(" · ");
@@ -160,7 +160,7 @@ function ClusterSyncGroup({ machines }: { machines: Machine[] }) {
     try {
       await api.clusterJoin(peerUrl.trim(), codeInput.trim());
       setJoining(false); setCodeInput("");
-      toast("Joined Threebot failover cluster");
+      toast("Joined Pixza Bot failover cluster");
       reload();
       void refreshBots();
     } catch (e) { toast(e instanceof Error ? e.message : "Couldn't join node"); }
@@ -178,9 +178,9 @@ function ClusterSyncGroup({ machines }: { machines: Machine[] }) {
     finally { setBusy(false); }
   };
 
-  return <Group title="Threebot node sync & failover">
+  return <Group title="Pixza Bot node sync & failover">
     <div className="px-5 py-3.5 text-[12.5px] text-muted">
-      Sync Bot profiles, memory, context snapshots and encrypted Vault across your Threebot nodes so you can continue talking on another machine if one goes offline.
+      Sync Bot profiles, memory, context snapshots and encrypted Vault across your Pixza Bot nodes so you can continue talking on another machine if one goes offline.
     </div>
     {cluster.peers.map((peer) => (
       <div key={peer.url} className="flex items-center gap-3 border-t border-line px-5 py-3 text-[13px]">
@@ -193,13 +193,13 @@ function ClusterSyncGroup({ machines }: { machines: Machine[] }) {
     ))}
     {joinCode && (
       <div className="border-t border-line px-5 py-3 text-[12.5px]">
-        <div className="text-muted">Enter this one-time code on your other Threebot node (valid 10 min):</div>
+        <div className="text-muted">Enter this one-time code on your other Pixza Bot node (valid 10 min):</div>
         <div className="mt-1.5 select-all font-mono text-[14px] font-medium">{joinCode.code}</div>
       </div>
     )}
     {joining && (
       <form className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3" onSubmit={(e) => { e.preventDefault(); void submitJoin(); }}>
-        <input aria-label="Peer Threebot HTTPS URL" value={peerUrl} onChange={(e) => setPeerUrl(e.target.value)} placeholder="https://truenas.ts.net:8443" className="settings-input min-w-48 flex-1" />
+        <input aria-label="Peer Pixza Bot HTTPS URL" value={peerUrl} onChange={(e) => setPeerUrl(e.target.value)} placeholder="https://truenas.ts.net:8443" className="settings-input min-w-48 flex-1" />
         <input aria-label="Join code" value={codeInput} onChange={(e) => setCodeInput(e.target.value)} placeholder="TB-XXXXXX-..." className="settings-input w-44 font-mono" />
         <Pill type="submit" disabled={busy || !peerUrl.trim() || !codeInput.trim()}>{busy ? "Joining…" : "Join"}</Pill>
         <Pill variant="ghost" type="button" onClick={() => setJoining(false)}>Cancel</Pill>
@@ -220,16 +220,16 @@ export function MachinesPane({ save }: { save: (patch: { codingWork: CodingWork 
   useEffect(() => { void loadMachines(true).then((result) => setState({ loading: false, linksSupported: result?.linksSupported ?? false })); }, []);
   const list = machines ?? [];
   return <>
-    <p className="mb-4 text-[13px] text-muted">The computers your T3 Code links or Tailscale discovers. Threads and Bots can run on or move between any connected machine.</p>
-    {!state.loading && !state.linksSupported && <div role="note" className="mb-4 rounded-xl bg-active p-3.5 text-[13px] text-muted">This T3 Code doesn't share its linked machines (it needs T3 Code 0.1.9 or later). Machines in T3_ENVIRONMENTS_FILE still work.</div>}
+    <p className="mb-4 text-[13px] text-muted">The computers your Pixza Engine links or Tailscale discovers. Threads and Bots can run on or move between any connected machine.</p>
+    {!state.loading && !state.linksSupported && <div role="note" className="mb-4 rounded-xl bg-active p-3.5 text-[13px] text-muted">This Pixza Engine doesn't share its linked machines (requires 0.1.9+). Machines in PIXZA_ENVIRONMENTS / T3_ENVIRONMENTS_FILE still work.</div>}
     <Group title="Machines">
       {machines === null ? <div role="status" className="grid h-20 place-items-center"><Spinner /></div> : list.map((machine) => <MachineRow key={machine.environmentId} machine={machine} />)}
-      {machines !== null && list.length === 1 && <div className="px-5 py-3.5 text-[12.5px] text-muted">No other machines yet. Link one in T3 Code (Settings → Connections → Linked environments) and it shows up here.</div>}
+      {machines !== null && list.length === 1 && <div className="px-5 py-3.5 text-[12.5px] text-muted">No other machines yet. Link one in Pixza Engine connections and it shows up here.</div>}
     </Group>
     <Group title="Where coding work runs">
       <CodingWorkRows inSettings value={settings?.codingWork ?? null} machines={list} onChange={(codingWork) => void save({ codingWork })} />
     </Group>
     <ClusterSyncGroup machines={list} />
-    <p className="text-[12.5px] text-muted">Each Bot can choose differently in its details. Full-access T3 links connect directly in one click; manual pairing codes from <code>t3 auth pairing create</code> still work too.</p>
+    <p className="text-[12.5px] text-muted">Each Bot can choose differently in its details. Full-access peer links connect directly in one click; manual pairing codes still work too.</p>
   </>;
 }

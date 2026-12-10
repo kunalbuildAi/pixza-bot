@@ -56,7 +56,7 @@ export function AdoptProjectDialog() {
         </div>}
         {error ? <div role="alert" className="grid gap-3 py-6 text-center text-[13px] text-muted">{error}<div><Pill variant="soft" onClick={() => setAttempt((n) => n + 1)}>Try again</Pill></div></div>
           : !projects ? <div role="status" className="grid h-32 place-items-center"><Spinner /></div>
-          : shown.length === 0 ? <p className="py-8 text-center text-[13.5px] text-muted">{machines.length ? "Every T3 project on your machines is a Bot already." : "Every T3 project on this machine is a Bot already."}</p>
+          : shown.length === 0 ? <p className="py-8 text-center text-[13.5px] text-muted">{machines.length ? "Every workspace project on your machines is a Bot already." : "Every workspace project on this machine is a Bot already."}</p>
           : <ul aria-label="Projects" className="adopt-projects overflow-hidden rounded-2xl border border-line bg-card/50">
             {shown.map((project) => (
               <li key={`${project.environmentId}:${project.id}`} className="border-b border-line last:border-0">

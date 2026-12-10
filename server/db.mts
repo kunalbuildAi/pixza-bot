@@ -96,6 +96,106 @@ export function createDatabase(dbPath: string) {
     );
     CREATE INDEX IF NOT EXISTS idx_audit_log_bot_at ON audit_log (bot_slug, at DESC);
     CREATE INDEX IF NOT EXISTS idx_audit_log_at ON audit_log (at DESC);
+
+    CREATE TABLE IF NOT EXISTS marketplace_installs (
+      id TEXT NOT NULL,
+      scope TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      version TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      config_json TEXT NOT NULL DEFAULT '{}',
+      secret_keys_json TEXT NOT NULL DEFAULT '[]',
+      installed_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (id, scope)
+    );
+    CREATE INDEX IF NOT EXISTS idx_marketplace_installs_scope ON marketplace_installs (scope);
+
+    CREATE TABLE IF NOT EXISTS browser_site_permissions (
+      origin TEXT PRIMARY KEY,
+      decision TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS browser_ext_tokens (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      last_used_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS task_queue (
+      id TEXT PRIMARY KEY,
+      bot_slug TEXT NOT NULL,
+      room_id TEXT,
+      prompt TEXT NOT NULL,
+      priority INTEGER NOT NULL DEFAULT 0,
+      position INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      error TEXT,
+      created_at TEXT NOT NULL,
+      started_at TEXT,
+      finished_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_task_queue_bot_status ON task_queue (bot_slug, status, priority DESC, position ASC);
+
+    CREATE TABLE IF NOT EXISTS whatsapp_allowlist (
+      sender_id TEXT PRIMARY KEY,
+      bot_slug TEXT,
+      approved_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS whatsapp_pending (
+      sender_id TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      code TEXT NOT NULL,
+      last_message TEXT NOT NULL,
+      requested_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS pairing_tokens (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      code TEXT NOT NULL UNIQUE,
+      token_hash TEXT NOT NULL UNIQUE,
+      claimed INTEGER NOT NULL DEFAULT 0,
+      claimed_device_name TEXT,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      claimed_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      display_name TEXT NOT NULL,
+      role TEXT NOT NULL,
+      password_salt TEXT,
+      password_hash TEXT,
+      oidc_subject TEXT,
+      scim_external_id TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      last_login_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS bot_guardrails (
+      bot_slug TEXT PRIMARY KEY,
+      daily_token_cap INTEGER,
+      monthly_usd_cap REAL,
+      require_vault_origin_match INTEGER NOT NULL DEFAULT 1,
+      require_vault_confirm INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   function transaction<T>(fn: () => T): T {

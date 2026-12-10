@@ -9,16 +9,18 @@ export type Navigation =
   | { view: "projects"; itemId: string | null }
   | { view: "map" }
   | { view: "work" }
+  | { view: "marketplace" }
   | { view: "room"; roomId: string }
   | { view: "overlay"; slug: string | null; threadId: string | null; details: boolean; dialog: Dialog };
 
-type RouteState = { selected: string | null; selectedThreadId: string | null; exchangeBotSlug: string | null; detailsOpen: boolean; dialog: Dialog; page?: "projects" | "map" | "room" | "work" | null; projectItemId?: string | null; selectedRoom?: string | null };
+type RouteState = { selected: string | null; selectedThreadId: string | null; exchangeBotSlug: string | null; detailsOpen: boolean; dialog: Dialog; page?: "projects" | "map" | "room" | "work" | "marketplace" | null; projectItemId?: string | null; selectedRoom?: string | null };
 
 export function navigationFor(state: RouteState, narrow: boolean): Navigation {
   if (state.dialog === "search" || (narrow && (state.dialog || (state.detailsOpen && state.selected && state.page !== "room")))) return { view: "overlay", slug: state.selected, threadId: state.selectedThreadId, details: state.detailsOpen, dialog: state.dialog };
   if (state.page === "room" && state.selectedRoom) return { view: "room", roomId: state.selectedRoom };
   if (state.page === "map") return { view: "map" };
   if (state.page === "work") return { view: "work" };
+  if (state.page === "marketplace") return { view: "marketplace" };
   if (state.page === "projects") return { view: "projects", itemId: state.projectItemId ?? null };
   if (!state.selected) return { view: "list" };
   return state.exchangeBotSlug
@@ -29,7 +31,7 @@ export function navigationFor(state: RouteState, narrow: boolean): Navigation {
 export function navigationUrl(route: Navigation, pathname: string) {
   const query = new URLSearchParams();
   if (route.view === "room") query.set("room", route.roomId);
-  else if (route.view === "map" || route.view === "work") query.set("page", route.view);
+  else if (route.view === "map" || route.view === "work" || route.view === "marketplace") query.set("page", route.view);
   else if (route.view === "projects") {
     if (route.itemId) query.set("item", route.itemId);
     else query.set("page", "projects");
@@ -54,7 +56,7 @@ export function replaceNavigation(route: Navigation) {
   history.replaceState({ ...route, under: viewBelow(history.state) }, "", navigationUrl(route, location.pathname));
 }
 
-const VIEWS: readonly Navigation["view"][] = ["list", "chat", "exchange", "projects", "map", "work", "room", "overlay"];
+const VIEWS: readonly Navigation["view"][] = ["list", "chat", "exchange", "projects", "map", "work", "marketplace", "room", "overlay"];
 function viewOf(state: unknown): Navigation["view"] | null {
   if (typeof state !== "object" || state === null || !("view" in state)) return null;
   return VIEWS.find((view) => view === state.view) ?? null;
@@ -86,6 +88,7 @@ export function readNavigation(value: unknown): Navigation | null {
   if (value.view === "list") return { view: "list" };
   if (value.view === "map") return { view: "map" };
   if (value.view === "work") return { view: "work" };
+  if (value.view === "marketplace") return { view: "marketplace" };
   if (value.view === "projects") return "itemId" in value && (value.itemId === null || (typeof value.itemId === "string" && /^[a-z0-9]{4,24}$/.test(value.itemId))) ? { view: "projects", itemId: value.itemId } : null;
   if (value.view === "room") return "roomId" in value && typeof value.roomId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value.roomId) ? { view: "room", roomId: value.roomId } : null;
   if (!("slug" in value) || !("threadId" in value) || (value.threadId !== null && typeof value.threadId !== "string")) return null;
@@ -100,6 +103,7 @@ export function restoreNavigation(route: Navigation, bots: Record<string, Bot>) 
   if (route.view === "room") return { page: "room" as const, selectedRoom: route.roomId, projectItemId: null, exchangeBotSlug: null, dialog: null, detailsOpen: false };
   if (route.view === "map") return { page: "map" as const, projectItemId: null, exchangeBotSlug: null, dialog: null, detailsOpen: false };
   if (route.view === "work") return { page: "work" as const, projectItemId: null, exchangeBotSlug: null, dialog: null, detailsOpen: false };
+  if (route.view === "marketplace") return { page: "marketplace" as const, projectItemId: null, exchangeBotSlug: null, dialog: null, detailsOpen: false };
   if (route.view === "projects") return { page: "projects" as const, projectItemId: route.itemId, exchangeBotSlug: null, dialog: null };
   const selected = route.view !== "list" && route.slug && bots[route.slug] ? route.slug : null;
   // A "new room" dialog has no id and is not a destination: restoring it after a history pop left the

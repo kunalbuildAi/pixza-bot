@@ -811,7 +811,7 @@ test('a daily time saves its weekdays, and all seven days read as every day',asy
  await click(button('Save'));
  assert.equal(upserts().length,2,'a week with no day cannot be saved');
  assert.match(host.textContent,/Choose at least one day/);
- assert.match(host.textContent,/Uses the T3 server’s clock and daylight saving rules\./);
+ assert.match(host.textContent,/Uses the Pixza server’s clock and daylight saving rules\./);
 });
 
 test('a one-off keeps its exact instant when untouched and saves the picked clock with its offset',async()=>{

@@ -15,7 +15,7 @@ export type ExecCli = (file: string, args: string[], options: { timeout: number;
 export function linkedThreadUrl(links: unknown, { environmentId, threadId }: ThreadTarget): string {
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(environmentId) || threadId.length > 1024 || !/^(?:[a-zA-Z0-9:_-]|%[a-fA-F0-9]{2}){1,1024}$/.test(threadId)) throw Object.assign(new Error("Invalid thread reference"), { status: 400 });
   const link = Array.isArray(links) ? (links as (ThreadLink | null | undefined)[]).find((entry) => entry?.environmentId === environmentId) : null;
-  if (!link || link.status === "expired") throw Object.assign(new Error("This machine is no longer linked in T3 Code."), { status: 404 });
+  if (!link || link.status === "expired") throw Object.assign(new Error("This machine is no longer linked in Pixza Engine."), { status: 404 });
   for (const base of Array.isArray(link.urls) ? link.urls : []) {
     try {
       const url = new URL(base);
@@ -26,7 +26,7 @@ export function linkedThreadUrl(links: unknown, { environmentId, threadId }: Thr
       return url.href;
     } catch { /* A malformed stored address is not a redirect destination. */ }
   }
-  throw Object.assign(new Error("This linked machine has no usable T3 Code address."), { status: 502 });
+  throw Object.assign(new Error("This linked machine has no usable Pixza Engine address."), { status: 502 });
 }
 
 /** Use T3's supported CLI for public connection metadata; credentials never leave T3. */
@@ -45,7 +45,7 @@ export function createThreadLinkResolver({ cli = process.env.T3_CLI, home = proc
       }
       const { stdout } = await exec(command ?? "t3", ["environment", "list", "--json"], { timeout: 15000, maxBuffer: 1024 * 1024 });
       const parsed: unknown = JSON.parse(stdout);
-      if (!Array.isArray(parsed)) throw new Error("T3 did not return its linked machines.");
+      if (!Array.isArray(parsed)) throw new Error("Pixza Engine did not return its linked machines.");
       cached = parsed; expiresAt = Date.now() + 60000;
       return parsed;
     })();

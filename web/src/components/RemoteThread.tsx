@@ -158,7 +158,7 @@ export function RemoteThread({ bot, threadId, onBack }: { bot: Bot; threadId: st
         <div className="mx-auto flex max-w-[760px] flex-col">
           <div className="my-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-[12.5px] text-muted">
             <span>
-              {streaming ? "Live stream" : "Read"} through T3's link to {machine?.label ?? "another machine"}. Files and pictures from its workspace show once you{" "}
+              {streaming ? "Live stream" : "Read"} through Pixza peer link to {machine?.label ?? "another machine"}. Files and pictures from its workspace show once you{" "}
               <button className="underline" onClick={() => { useApp.setState({ settingsPane: "machines" }); openDialog("settings"); }}>pair it directly</button>.
             </span>
             {machine?.canAutoPair && (
@@ -169,7 +169,7 @@ export function RemoteThread({ bot, threadId, onBack }: { bot: Bot; threadId: st
           </div>
           {!loaded && <div role="status" className="grid h-32 place-items-center"><Spinner /></div>}
           {error && <div role="alert" className="my-2 rounded-xl border border-line px-3 py-2 text-[13px] text-danger">{error}</div>}
-          {items.length > 0 && items[0].position > 0 && <p className="mt-2 text-center text-[12px] text-muted">Showing the latest messages. Earlier ones are in T3 Code on {machine?.label ?? "that machine"}.</p>}
+          {items.length > 0 && items[0].position > 0 && <p className="mt-2 text-center text-[12px] text-muted">Showing the latest messages. Earlier ones are in Pixza Engine on {machine?.label ?? "that machine"}.</p>}
           {items.map((item) => item.type === "user_message"
             ? <div key={item.itemId} className="mt-3 flex flex-col items-end"><div className="bubble max-w-[85%] rounded-[18px] px-3.5 py-[7px] text-[14px] leading-[22px] whitespace-pre-wrap" style={{ background: "var(--bubble-user)", color: "var(--bubble-user-fg)" }}>{item.text}</div></div>
             : <div key={item.itemId} className="mt-3 flex max-w-[92%] flex-col items-start"><div className="md bubble rounded-[18px] bg-bubble-bot px-3.5 py-[7px] text-[14px] leading-[22px] break-words"><RichMarkdown>{(item.text ?? "") + (item.textTruncated ? "\n\n…" : "")}</RichMarkdown></div></div>)}
@@ -178,7 +178,7 @@ export function RemoteThread({ bot, threadId, onBack }: { bot: Bot; threadId: st
               {Object.entries(waiting).map(([id, title]) => <span key={id} className="[overflow-wrap:anywhere]">{title}</span>)}
               {!Object.keys(waiting).length && <span>Waiting for an answer on {machine?.label ?? "the other machine"}.</span>}
               <a className="inline-flex items-center gap-1 self-start text-accent underline" target="_blank" rel="noreferrer"
-                href={`/api/thread-link?environmentId=${encodeURIComponent(environmentId)}&threadId=${encodeURIComponent(target.threadId)}&handoff=t3`}>Answer in T3 Code<ExternalLink size={12} aria-hidden="true" /></a>
+                href={`/api/thread-link?environmentId=${encodeURIComponent(environmentId)}&threadId=${encodeURIComponent(target.threadId)}&handoff=t3`}>Answer in Pixza Engine<ExternalLink size={12} aria-hidden="true" /></a>
             </div>
           )}
           {working && thread?.status !== "waiting" && <p role="status" className="mt-3 text-[13px] text-muted">Working on {machine?.label ?? "the other machine"}…</p>}

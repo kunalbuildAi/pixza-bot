@@ -42,7 +42,7 @@ const PI_PANE_NOTE = "Bots using Pi don't receive servers configured here. Confi
 const PI_PANE_HINT = "Supported Bots get changes when their next session starts. Open a server to choose which Bots get it.";
 const NO_MODEL = "Compatibility can't be determined until this Bot has a model selected.";
 const ELSEWHERE = "Compatibility can't be determined for this Bot on this machine.";
-const ANTIGRAVITY = "This Bot uses Antigravity, which can't sign in to MCP servers through T3 Code.";
+const ANTIGRAVITY = "This Bot uses Antigravity, which can't sign in to MCP servers through Pixza Engine.";
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 const http = (url: string) => ({ enabled: true, url, headers: {} });

@@ -963,7 +963,7 @@ export async function loadArchivedThreads() {
   } catch (error) { set({ archiveError: error instanceof Error ? error.message : "Couldn't load archived conversations" }); }
 }
 export async function loadOlderDone() {
-  if (!get().runtimeFeatures.shellOlderSettled) throw new Error("This T3 server does not support older done conversations");
+  if (!get().runtimeFeatures.shellOlderSettled) throw new Error("This Pixza Engine does not support older done conversations");
   const page = await t3.call<{ threads: ThreadShell[] }>("orchestration.getOlderSettledThreads", { before: get().olderSettledCursor ?? { settledAt: new Date().toISOString() }, limit: 30 });
   const listed = listedThreads(page.threads);
   for (const t of listed) storeShared.familyThreadIds.add(t.id);

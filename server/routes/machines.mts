@@ -72,7 +72,7 @@ export function createMachineRoutes({
   router.post(/^\/api\/machines\/([a-zA-Z0-9_-]{1,128})\/auto-pair$/, async ({ res, match }) => {
     if (!machines.autoPair) return send(res, 409, { error: "Automatic pairing is unavailable." });
     const paired = await machines.autoPair(match![1]);
-    console.log(`machines: auto-paired ${match![1]} via T3 peer link at ${new URL(paired.baseUrl).host}`);
+    console.log(`machines: auto-paired ${match![1]} via Pixza peer link at ${new URL(paired.baseUrl).host}`);
     events.emit("machines", { action: "paired", environmentId: match![1] });
     return send(res, 200, paired, { "cache-control": "no-store" });
   });
@@ -92,12 +92,12 @@ export function createMachineRoutes({
     return send(res, 200, result);
   });
 
-  // Live SSE stream for a linked thread via T3's native `peerLinks.subscribeThread` (`linkThreadStream`).
+  // Live SSE stream for a linked thread via Pixza Engine's native `peerLinks.subscribeThread` (`linkThreadStream`).
   router.get(/^\/api\/machines\/([a-zA-Z0-9_-]{1,128})\/threads\/([\w:.-]{1,256})\/stream$/, async ({ req, res, match }) => {
     const [, environmentId, threadId] = match!;
     const machine = await machineFor(environmentId);
-    if (machine.route === "none") return send(res, 409, { error: `The link to ${machine.label} has expired. Link it again in T3 Code.` });
-    if (!streamLinkedThread) return send(res, 409, { error: "Live linked thread streaming is not available on this T3 Code." });
+    if (machine.route === "none") return send(res, 409, { error: `The link to ${machine.label} has expired. Link it again in Pixza Engine.` });
+    if (!streamLinkedThread) return send(res, 409, { error: "Live linked thread streaming is not available on this Pixza Engine." });
     let closed = false;
     let handle: T3StreamHandle | null = null;
     try {
@@ -107,7 +107,7 @@ export function createMachineRoutes({
     } catch (error) {
       return send(res, machine.status === "online" ? 502 : 503, { error: (error as Error).message || "Couldn't open linked thread stream." });
     }
-    if (!handle) return send(res, 409, { error: "Live linked thread streaming is not supported by this T3 Code." });
+    if (!handle) return send(res, 409, { error: "Live linked thread streaming is not supported by this Pixza Engine." });
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
     res.write(`event: hello\ndata: ${JSON.stringify({ environmentId, threadId, machine })}\n\n`);
     const heartbeat = setInterval(() => { if (!closed) res.write(": keepalive\n\n"); }, 20_000);
@@ -125,7 +125,7 @@ export function createMachineRoutes({
   router.any(/^\/api\/machines\/([a-zA-Z0-9_-]{1,128})\/threads\/([\w:.-]{1,256})(\/messages)?$/, async ({ req, res, url, match }) => {
     const [, environmentId, threadId, messages] = match!;
     const machine = await machineFor(environmentId);
-    if (machine.route === "none") return send(res, 409, { error: `The link to ${machine.label} has expired. Link it again in T3 Code.` });
+    if (machine.route === "none") return send(res, 409, { error: `The link to ${machine.label} has expired. Link it again in Pixza Engine.` });
     try {
       if (!messages && req.method === "GET") {
         const after = url.searchParams.get("after");
@@ -305,7 +305,7 @@ export function createClusterPeerRoutes({
       url: String(body?.url ?? ""),
     });
     recordAudit?.({ action: "cluster.join", target: String(body?.id || body?.label || "peer"), details: { clusterId: redeemed.clusterId } });
-    const me = await selfLabel().catch(() => ({ id: "local", label: "Threebot" }));
+    const me = await selfLabel().catch(() => ({ id: "local", label: "Pixza Bot" }));
     return send(res, 200, { ...redeemed, peerId: me.id, peerLabel: me.label }, { "cache-control": "no-store" });
   });
 

@@ -305,7 +305,7 @@ function RoomForm({ initial, onClose }: { initial: RoomView | null; onClose: () 
               <Pill variant="ghost" className="text-danger" disabled={busy} onClick={() => setConfirmDelete(true)}><Trash2 size={13} /> Delete room</Pill>
             </div>
             <p className="text-[12px] text-muted"><span className="text-fg">Start over</span>, in the composer's + menu, clears this room's messages and starts every Bot a fresh session.</p>
-            <p className="text-[12px] text-muted"><span className="text-fg">Delete room</span> removes the room and deletes its Bot threads in T3. This cannot be undone.</p>
+            <p className="text-[12px] text-muted"><span className="text-fg">Delete room</span> removes the room and deletes its Bot threads in Pixza Engine. This cannot be undone.</p>
             {confirmDelete && (
               <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-2">
                 <span className="mr-auto text-[12.5px]">Delete this room and its threads?</span>

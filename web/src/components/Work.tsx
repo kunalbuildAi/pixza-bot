@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Pause, Play, Plus, X } from "lucide-react";
 import { botReferenceKey, selectThread, useApp } from "../store";
+import { taskQueueApi, type TaskQueueItem } from "../lib/phase3";
 import { isSettled } from "../store/botsSlice";
 import { readThreadGroupsSetting } from "../store/threadsSlice";
 import { timeAgo } from "../lib/projects";
@@ -76,8 +77,133 @@ function WorkItem({ row, now, place }: { row: WorkRow; now: number; place?: Reac
     {row.group === "needs" && row.request && (row.request.kind === "inline"
       ? <PendingThreadCards bot={bot} threadId={id} requestId={row.request.id} />
       : <a className="mx-3 mb-2 inline-flex min-h-10 items-center text-[13px] text-accent underline" target="_blank" rel="noreferrer"
-          href={`${threadLink}&handoff=t3`}>Respond in T3 Code</a>)}
+          href={`${threadLink}&handoff=t3`}>Respond in Pixza Engine</a>)}
   </li>;
+}
+
+function TaskQueuePanel() {
+  const botsMap = useApp((s) => s.bots);
+  const bots = useMemo(() => Object.values(botsMap).filter((b) => !b.hidden), [botsMap]);
+  const [items, setItems] = useState<TaskQueueItem[] | null>(null);
+  const [botSlug, setBotSlug] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    try {
+      const res = await taskQueueApi.list();
+      setItems(res.items.filter((i) => !["done", "canceled", "failed"].includes(i.status)));
+    } catch {
+      /* queue API not present in isolated tests */
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  if (items === null) return null;
+
+  const targetBot = botSlug || bots[0]?.slug || "";
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await fn();
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-label="Task queue" className="border-t border-line pt-4">
+      <div className="mb-2 flex items-center justify-between px-1">
+        <h2 className="text-[13.5px] font-medium">Task Queue ({items.length})</h2>
+      </div>
+      {bots.length > 0 && (
+        <form
+          className="mb-3 flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!targetBot || !prompt.trim()) return;
+            void act(async () => {
+              await taskQueueApi.enqueue({ botSlug: targetBot, prompt: prompt.trim() });
+              setPrompt("");
+            });
+          }}
+        >
+          <select
+            aria-label="Queue target Bot"
+            value={targetBot}
+            onChange={(e) => setBotSlug(e.target.value)}
+            className="settings-input h-9 text-[12.5px]"
+          >
+            {bots.map((b) => (
+              <option key={b.slug} value={b.slug}>{b.name}</option>
+            ))}
+          </select>
+          <input
+            type="text"
+            aria-label="Queue task prompt"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Queue a prompt for a Bot…"
+            className="settings-input h-9 min-w-48 flex-1 text-[13px]"
+          />
+          <button
+            type="submit"
+            disabled={busy || !targetBot || !prompt.trim()}
+            className="inline-flex h-9 items-center gap-1 rounded-full bg-pill px-3.5 text-[12.5px] font-medium text-pill-fg disabled:opacity-40"
+          >
+            <Plus size={14} /> Queue
+          </button>
+        </form>
+      )}
+      {items.length > 0 && (
+        <ul className="rounded-2xl border border-line bg-card p-1">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5 text-[13px] last:border-0">
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{item.prompt}</div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted">
+                  <span>Bot: {bots.find((b) => b.slug === item.botSlug)?.name ?? item.botSlug}</span>
+                  <span className={clsx("rounded-full px-1.5 py-0.5 text-[10.5px] font-medium", item.status === "running" ? "bg-success/15 text-success" : item.status === "paused" ? "bg-attention/15 text-attention" : "bg-pill-soft text-muted")}>{item.status}</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {bots.length > 1 && item.status !== "running" && (
+                  <select
+                    aria-label={`Reassign task ${item.id}`}
+                    disabled={busy}
+                    value={item.botSlug}
+                    onChange={(e) => void act(() => taskQueueApi.reassign(item.id, e.target.value))}
+                    className="settings-input h-7 text-[11.5px]"
+                  >
+                    {bots.map((b) => (
+                      <option key={b.slug} value={b.slug}>{b.name}</option>
+                    ))}
+                  </select>
+                )}
+                {item.status === "queued" && (
+                  <button type="button" aria-label="Pause task" disabled={busy} onClick={() => void act(() => taskQueueApi.pause(item.id))} className="rounded p-1.5 text-muted hover:bg-hover"><Pause size={13} /></button>
+                )}
+                {item.status === "paused" && (
+                  <button type="button" aria-label="Resume task" disabled={busy} onClick={() => void act(() => taskQueueApi.resume(item.id))} className="rounded p-1.5 text-muted hover:bg-hover"><Play size={13} /></button>
+                )}
+                {item.status !== "running" && (
+                  <>
+                    <button type="button" aria-label="Move task up" disabled={busy} onClick={() => void act(() => taskQueueApi.move(item.id, "up"))} className="rounded p-1.5 text-muted hover:bg-hover"><ArrowUp size={13} /></button>
+                    <button type="button" aria-label="Move task down" disabled={busy} onClick={() => void act(() => taskQueueApi.move(item.id, "down"))} className="rounded p-1.5 text-muted hover:bg-hover"><ArrowDown size={13} /></button>
+                  </>
+                )}
+                <button type="button" aria-label="Cancel task" disabled={busy} onClick={() => void act(() => taskQueueApi.cancel(item.id))} className="rounded p-1.5 text-muted hover:bg-hover hover:text-danger"><X size={13} /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 export function WorkPage({ onBack }: { onBack?: () => void }) {
@@ -114,16 +240,20 @@ export function WorkPage({ onBack }: { onBack?: () => void }) {
   const visible = rows.filter((row) => row.group !== "done" || Date.parse(row.at) >= now - WORK_DAY);
   const count = (id: Filter) => id === "all" ? visible.length : visible.filter((row) => row.group === id).length;
   const shown = groups.filter(({ id }) => filter === "all" || filter === id);
-  return <div className="flex min-w-0 flex-1 flex-col">
-    <header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2 sm:px-6">
+  return <div className="flex min-w-0 flex-1 flex-col bg-chat">
+    <header className="flex min-h-[54px] shrink-0 items-center gap-2 border-b border-line bg-chat/90 px-3 py-2 backdrop-blur-md sm:px-6">
       {onBack && <button className="grid size-10 place-items-center rounded-full hover:bg-hover" aria-label="Back" onClick={onBack}><ArrowLeft size={20} aria-hidden="true" /></button>}
-      <h1 className="text-[20px] font-medium">Work</h1>
+      <h1 className="text-[17px] font-semibold tracking-tight">Work</h1>
+      <div className="ml-auto hidden items-center gap-2 text-[12px] text-muted sm:flex">
+        <span className="rounded-full border border-line bg-elevated/70 px-2.5 py-0.5 tabular-nums">{count("needs")} needs you</span>
+        <span className="rounded-full border border-line bg-elevated/70 px-2.5 py-0.5 tabular-nums">{count("working")} active</span>
+      </div>
     </header>
     <div ref={list} aria-keyshortcuts="j k ArrowDown ArrowUp" className="scroll-thin min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-8 sm:px-6 sm:pt-6">
-      <div className="mx-auto flex max-w-[720px] flex-col gap-5">
+      <div className="ob-panel-enter mx-auto flex max-w-[760px] flex-col gap-5">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
           {filters.map(({ id, label }) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}
-            className={clsx("rounded-full px-3 py-1 text-[13px]", filter === id ? "bg-pill text-pill-fg" : "bg-hover text-muted")}>
+            className={clsx("rounded-full border px-3 py-1 text-[13px] transition-colors", filter === id ? "border-transparent bg-pill text-pill-fg" : "border-line bg-elevated/55 text-muted hover:border-line-strong hover:text-fg")}>
             {label} <span className="tabular-nums opacity-70">{count(id)}</span>
           </button>)}
         </div>
@@ -140,6 +270,7 @@ export function WorkPage({ onBack }: { onBack?: () => void }) {
             </ul>
           </section>;
         })}
+        <TaskQueuePanel />
       </div>
     </div>
   </div>;

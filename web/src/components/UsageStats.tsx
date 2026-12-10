@@ -6,10 +6,10 @@ import { Group, Row } from "./SettingsParts";
 import { Modal, Pill, Spinner, Switch } from "./ui";
 
 export const PRIVACY_URL = "https://github.com/swk-tools/threebot/blob/main/PRIVACY.md";
-const SUMMARY = "Once a day, a random install ID, the Threebot, T3 Code and Node versions, your OS, how many Bots and routines you have (in ranges), which features are on, and how many tokens your Bots used per model. Never messages, names, titles, files, Vault items, apps, emails or addresses.";
+const SUMMARY = "Once a day, a random install ID, the Pixza Bot, Pixza Engine and Node versions, your OS, how many Bots and routines you have (in ranges), which features are on, and how many tokens your Bots used per model. Never messages, names, titles, files, Vault items, apps, emails or addresses.";
 
 function blockedText(blockedBy: TelemetryStatus["blockedBy"]) {
-  return blockedBy === "DO_NOT_TRACK" ? "Off because DO_NOT_TRACK is set on the computer running Threebot." : "Off because THREEBOT_TELEMETRY=0 is set on the computer running Threebot.";
+  return blockedBy === "DO_NOT_TRACK" ? "Off because DO_NOT_TRACK is set on the computer running Pixza Bot." : "Off because THREEBOT_TELEMETRY=0 is set on the computer running Pixza Bot.";
 }
 
 /** The exact JSON of the next ping, gathered on request. */

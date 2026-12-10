@@ -37,8 +37,7 @@
 .chat-title-text { display: flex; flex-direction: column; justify-content: center; line-height: 1.2; text-align: left; }
 .chat-title-name { font-weight: 500; }
 .chat-status { margin-top: 1px; }
-.chat-header .chat-back,
-.chat-header .chat-computer { border: 0; background: transparent; }
+.chat-header .chat-back { border: 0; background: transparent; }
 
 /* Messages: soft raised cards with generous corners. */
 .chat-view .bubble { border-radius: 22px; }
@@ -206,3 +205,106 @@
   .question-options[data-checklist] .question-option[aria-pressed="true"] { animation: question-pick .18s ease-out; }
 }
 @keyframes question-pick { 50% { transform: scale(1.02); } }
+
+/* Clean-room desktop command-center ergonomics & motion tokens. */
+:root {
+  --motion-fast: 160ms;
+  --motion-normal: 240ms;
+  --motion-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.workspace-brand-mark {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--attention) 16%, transparent));
+  border: 1px solid var(--border-strong);
+}
+
+.sidebar-nav-tile {
+  position: relative;
+  border: 1px solid transparent;
+  transition: background-color var(--motion-fast) var(--motion-ease-smooth), border-color var(--motion-fast) var(--motion-ease-smooth), transform var(--motion-fast) var(--motion-ease-smooth);
+}
+.sidebar-nav-tile[aria-current="page"] {
+  background: var(--bg-active);
+  border-color: var(--border-strong);
+}
+.sidebar-nav-tile[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.workspace-card {
+  transition: transform var(--motion-fast) var(--motion-ease-smooth), border-color var(--motion-fast) var(--motion-ease-smooth), background-color var(--motion-fast) var(--motion-ease-smooth);
+}
+.workspace-card:hover {
+  border-color: var(--border-strong);
+}
+
+@media (hover: hover) {
+  .workspace-card:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.composer-shell {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.14);
+  transition: border-color var(--motion-fast) var(--motion-ease-smooth), box-shadow var(--motion-fast) var(--motion-ease-smooth);
+}
+.composer-shell:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ob-panel-enter {
+    animation: ob-panel-fade var(--motion-normal) var(--motion-ease-smooth) both;
+  }
+}
+@keyframes ob-panel-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-nav-tile,
+  .workspace-card,
+  .composer-shell,
+  .ob-panel-enter {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    transform: none !important;
+  }
+}
+
+@media (width > 760px) and (not (pointer: coarse)), (width > 1024px) {
+  .bot-modal-backdrop.settings-fullscreen-backdrop {
+    padding: 0;
+  }
+  .settings-modal.settings-fullscreen {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: var(--bg-app);
+  }
+  .settings-modal.settings-fullscreen .settings-nav {
+    background: var(--bg-sidebar);
+  }
+  .settings-modal.settings-fullscreen .settings-content {
+    background: var(--bg-chat);
+  }
+}

@@ -70,7 +70,7 @@ function BotThreadLink({ bot, row, now, href, detail }: { bot: Bot; row: BotThre
   const time = row.at ? row.status === "running" ? timeAgo(row.at, now).replace(/ ago$/, "") : timeAgo(row.at, now) : "";
   return <a
     href={href} target={href.startsWith("https:") ? "_blank" : undefined} rel="noreferrer"
-    title={`Open ${row.title} in T3 Code. Long-press or right-click to open it here.`}
+    title={`Open ${row.title} in Pixza Engine. Long-press or right-click to open it here.`}
     data-thread-id={row.threadId} data-bot-thread-status={row.status}
     className="flex min-h-11 w-full min-w-0 select-none items-center gap-2.5 rounded-[12px] px-2.5 py-1.5 text-left [-webkit-touch-callout:none] hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
     // iOS fires no contextmenu on long-press, so touch gets its own timer; Android and desktop use contextmenu.

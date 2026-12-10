@@ -28,7 +28,7 @@ export const PI_PANE_NOTE = "Bots using Pi don't receive servers configured here
 /** The pane's line under Add, once some of its Bots are on Pi. */
 export const PI_PANE_HINT = "Supported Bots get changes when their next session starts. Open a server to choose which Bots get it.";
 /** Antigravity can't run T3's MCP OAuth sign-in flow (`docs/mcp.md`). */
-export const ANTIGRAVITY_SIGN_IN_NOTE = "This Bot uses Antigravity, which can't sign in to MCP servers through T3 Code.";
+export const ANTIGRAVITY_SIGN_IN_NOTE = "This Bot uses Antigravity, which can't sign in to MCP servers through Pixza Engine.";
 
 /** Whether the Bot's sessions run on this machine: no machine named, `"local"`, or this machine's own T3 id. */
 export function botRunsHere(bot: Pick<Bot, "environmentId" | "activeEnvironmentId">, localId?: string | null): boolean {

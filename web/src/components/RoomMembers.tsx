@@ -61,7 +61,7 @@ export function RoomMembers({ room, onClose }: { room: RoomView; onClose: () => 
         <button
           type="button"
           onClick={() => openThread(member)}
-          title={`Open ${member.name}'s thread in T3`}
+          title={`Open ${member.name}'s thread in Pixza Engine`}
           aria-label={`Open ${member.name}'s thread`}
           className="grid size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-hover hover:text-fg"
         >

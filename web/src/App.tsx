@@ -36,6 +36,7 @@ const ProjectsPage = lazy(() => import("./components/Projects").then((module) =>
 const RoomDialog = lazy(() => import("./components/RoomDialog").then((module) => ({ default: module.RoomDialog })));
 const RoomView = lazy(() => import("./components/RoomView").then((module) => ({ default: module.RoomView })));
 const WorkPage = lazy(() => import("./components/Work").then((module) => ({ default: module.WorkPage })));
+const MarketplacePage = lazy(() => import("./components/Marketplace").then((module) => ({ default: module.MarketplacePage })));
 
 // Open at startup (the desktop default): fetch the column alongside the chat, not after it.
 if (useApp.getState().detailsOpen) preloadDetails();
@@ -136,7 +137,7 @@ function useTitleBadge() {
   const cards = useApp((s) => Object.values(s.bots).map((bot) => mainThread(bot, s)?.pendingRuntimeRequest?.id ?? "").join("\n"));
   useEffect(() => {
     const n = Object.values(bots).filter((b) => !b.hidden && ["unread", "waiting"].includes(botStatus(b))).length;
-    document.title = n ? `(${n}) Threebot` : "Threebot";
+    document.title = n ? `(${n}) Pixza Bot` : "Pixza Bot";
     // The PWA icon badge is for what needs a person (amber) only: unread replies and routine noise stay out.
     syncAppBadge(appBadgeCount(Object.values(bots).filter((bot) => !bot.hidden).map((bot) => threadDot(mainThread(bot)))));
   }, [bots, threads, previews, quietRuns, cards]);
@@ -192,6 +193,8 @@ function Shell() {
             <BotMap narrow={narrow} onBack={narrow ? () => history.back() : () => useApp.setState({ page: null })} />
           ) : page === "work" ? (
             <WorkPage onBack={narrow ? () => history.back() : undefined} />
+          ) : page === "marketplace" ? (
+            <ErrorBoundary key="marketplace"><MarketplacePage onBack={narrow ? () => history.back() : () => useApp.setState({ page: null })} /></ErrorBoundary>
           ) : page === "room" && selectedRoom ? (
             <ErrorBoundary key={`room:${selectedRoom}`}><RoomView roomId={selectedRoom} onBack={narrow ? () => history.back() : undefined} /></ErrorBoundary>
           ) : bot ? (
@@ -367,18 +370,25 @@ function MainBotDialog({ intent, initialSlug }: { intent: MainBotIntent; initial
 
 function Welcome() {
   return (
-    <div className="grid flex-1 place-items-center bg-chat">
-      <div className="flex flex-col items-center text-center">
+    <div className="grid flex-1 place-items-center bg-chat p-6">
+      <div className="ob-panel-enter flex w-full max-w-[420px] flex-col items-center rounded-3xl border border-line bg-elevated/55 px-8 py-9 text-center shadow-[var(--shadow-pop)]">
         <div className="flex -space-x-2">
           <Avatar shape="sphere" color="white" size={56} state="happy" />
           <Avatar shape="sparkle" color="teal" size={56} />
           <Avatar shape="clover" color="orange" size={56} />
         </div>
-        <h1 className="mt-6 text-[26px] font-medium tracking-tight">Threebot</h1>
-        <p className="mt-2 max-w-[360px] text-[14px] text-muted">Your personal agents.</p>
-        <Pill className="mt-6 h-10 px-5 text-[14px]" onClick={() => openDialog("new-bot")}>
-          Meet your first Bot
-        </Pill>
+        <h1 className="mt-6 text-[24px] font-semibold tracking-tight">Pixza Bot</h1>
+        <p className="mt-2 max-w-[320px] text-[13.5px] leading-relaxed text-muted">
+          Multi-agent workspace with live browser control, channels, and plug-in apps.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+          <Pill className="h-10 px-5 text-[13.5px]" onClick={() => openDialog("new-bot")}>
+            Meet your first Bot
+          </Pill>
+          <Pill variant="soft" className="h-10 px-4 text-[13.5px]" onClick={() => useApp.setState({ page: "marketplace" })}>
+            Marketplace
+          </Pill>
+        </div>
       </div>
     </div>
   );
@@ -402,7 +412,7 @@ function Login() {
         className="flex w-[300px] flex-col items-center"
       >
         <Avatar shape="sphere" color="white" size={64} state="happy" />
-        <h1 className="mt-5 text-[22px] font-medium">Threebot</h1>
+        <h1 className="mt-5 text-[22px] font-medium">Pixza Bot</h1>
         <p className="mt-1 text-[13.5px] text-muted">Your personal agents.</p>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="mt-6 h-10 w-full rounded-full border border-line bg-transparent px-4 text-[14px] outline-none focus:border-line-strong" />
         {error && <div className="mt-2 text-[12.5px] text-danger">{error}</div>}
@@ -418,7 +428,7 @@ function AccessLogin() {
   // The installed worker answers normal navigations from its cache, so only /login reaches Cloudflare.
   return <div className="grid h-full place-items-center bg-app"><div className="flex w-full max-w-[340px] flex-col items-center px-5 text-center">
     <Avatar shape="sphere" color="black" size={64} state="sleeping" />
-    <h1 className="mt-5 text-[22px] font-medium">Threebot</h1>
+    <h1 className="mt-5 text-[22px] font-medium">Pixza Bot</h1>
     <p className="mt-2 text-[13.5px] text-muted">Your session ended. Sign in again with your account.</p>
     <a href={`login?next=${encodeURIComponent(location.pathname + location.search)}`} className="mt-5 flex h-10 w-full items-center justify-center rounded-full bg-pill px-4 text-[14px] font-medium text-pill-fg">Sign in with Cloudflare</a>
   </div></div>;

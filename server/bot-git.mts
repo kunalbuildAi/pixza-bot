@@ -24,10 +24,10 @@ async function git(dir: string, args: string[], timeoutMs = 15_000): Promise<str
     env: {
       ...process.env,
       GIT_TERMINAL_PROMPT: "0",
-      GIT_AUTHOR_NAME: "Threebot",
-      GIT_AUTHOR_EMAIL: "threebot@local",
-      GIT_COMMITTER_NAME: "Threebot",
-      GIT_COMMITTER_EMAIL: "threebot@local",
+      GIT_AUTHOR_NAME: "Pixza Bot",
+      GIT_AUTHOR_EMAIL: "pixza@local",
+      GIT_COMMITTER_NAME: "Pixza Bot",
+      GIT_COMMITTER_EMAIL: "pixza@local",
     },
   });
   return stdout.trim();

@@ -35,7 +35,7 @@ export function useUpdateNotice() {
 export function updateNoticeText(notice: UpdateNotice): { text: string; link: string } {
   const v = `v${notice.version}`;
   if (notice.kind === "updated") return { text: `Updated to ${v}.`, link: "What's new" };
-  if (notice.kind === "rolledBack") return { text: `${v} didn't start, so Threebot went back to v${notice.from}.`, link: `About ${v}` };
+  if (notice.kind === "rolledBack") return { text: `${v} didn't start, so Pixza Bot went back to v${notice.from}.`, link: `About ${v}` };
   if (notice.kind === "failed") return { text: `Couldn't update to ${v} automatically. Update from Settings → Updates when you like.`, link: `About ${v}` };
   return { text: `${v} is ready, but your Bots have been busy for a day. Update from Settings → Updates when they're free.`, link: "What's new" };
 }
@@ -77,7 +77,7 @@ async function runUpdate(onStarted: (version: string) => void): Promise<string |
     await new Promise((r) => setTimeout(r, 2000));
     try { if ((await api.health()).version === version) { location.reload(); return null; } } catch { /* restarting */ }
   }
-  return "The update didn't finish. Threebot keeps running the version it had; its log is in ~/.threebot/logs/update.log.";
+  return "The update didn't finish. Pixza Bot keeps running the version it had; its log is in ~/.threebot/logs/update.log.";
 }
 
 /**
@@ -119,7 +119,7 @@ export function UpdatePopover({ anchor, release, onClose }: { anchor: HTMLElemen
     </div>
     <div className="flex items-center gap-2 border-t border-line px-4 py-3">
       {error ? <p role="alert" className="min-w-0 flex-1 text-[12.5px] text-danger">{error}</p>
-        : <p className="min-w-0 flex-1 text-[12.5px] text-muted">{updating ? "Updating. Threebot restarts and this page reloads." : "Threebot restarts to update. Your Bots keep their work."}</p>}
+        : <p className="min-w-0 flex-1 text-[12.5px] text-muted">{updating ? "Updating. Pixza Bot restarts and this page reloads." : "Pixza Bot restarts to update. Your Bots keep their work."}</p>}
       {updating ? <Spinner /> : <Pill onClick={() => void update()}>Update</Pill>}
     </div>
   </div>, document.body);
@@ -153,7 +153,7 @@ export function UpdatesPane({ t3 }: { t3: React.ReactNode }) {
   const latest = info?.latest;
   let desc = "Checking…";
   if (info) {
-    if (updating) desc = `Updating to ${updating}. Threebot restarts and this page reloads.`;
+    if (updating) desc = `Updating to ${updating}. Pixza Bot restarts and this page reloads.`;
     else if (info.updateAvailable && latest) desc = `Version ${info.version}. Version ${latest.version} is available.`;
     else if (info.error) desc = `Version ${info.version}. Couldn't check for updates: ${info.error}`;
     else desc = `Version ${info.version}. Up to date.`;
@@ -164,14 +164,14 @@ export function UpdatesPane({ t3 }: { t3: React.ReactNode }) {
     try { const saved = await api.setAutoUpdate(auto); setInfo((i) => i && { ...i, ...saved }); }
     catch (e) { setInfo((i) => i && { ...i, auto: !auto }); setError(message(e)); }
   };
-  const autoDesc = !canUpdate ? "Needs Threebot installed with the installer and running as a service."
+  const autoDesc = !canUpdate ? "Needs Pixza Bot installed with the installer and running as a service."
     : info?.waiting ? `${info.waiting.version} is waiting for your Bots to finish what they're doing.`
-    : "Installs new releases when no Bot is working or waiting on you, and restarts Threebot.";
+    : "Installs new releases when no Bot is working or waiting on you, and restarts Pixza Bot.";
 
   return <>
     {error && <p role="alert" className="mb-4 rounded-xl bg-danger/10 px-3.5 py-3 text-[13px] text-danger">{error}</p>}
     <Group>
-      <Row title="Threebot" desc={desc}>
+      <Row title="Pixza Bot" desc={desc}>
         {updating ? <Spinner /> : <span className="flex shrink-0 items-center gap-3">
           {info?.checkedAt && <span className="text-[12.5px] text-muted">Last checked {timeAgo(info.checkedAt)}</span>}
           {info?.updateAvailable && canUpdate
@@ -184,7 +184,7 @@ export function UpdatesPane({ t3 }: { t3: React.ReactNode }) {
       </Row>}
       {t3}
     </Group>
-    {info?.updateAvailable && latest && !canUpdate && <p className="mb-3 text-[12.5px] leading-5 text-muted">{info.installed ? <>Run <code>threebot update</code> on the server to install it.</> : <>This copy runs from a git checkout. Update it with <code>git pull &amp;&amp; npm run setup</code>, then restart it.</>}</p>}
+    {info?.updateAvailable && latest && !canUpdate && <p className="mb-3 text-[12.5px] leading-5 text-muted">{info.installed ? <>Run <code>pixza update</code> on the server to install it.</> : <>This copy runs from a git checkout. Update it with <code>git pull &amp;&amp; npm run setup</code>, then restart it.</>}</p>}
     {info?.updateAvailable && latest && <Group title="What's new"><ReleaseNotesView release={latest} className="px-4 py-3.5" /></Group>}
     {info?.current
       ? <Group title={info.updateAvailable ? "Your version" : "What's new in your version"}><ReleaseNotesView release={info.current} className="px-4 py-3.5" /></Group>

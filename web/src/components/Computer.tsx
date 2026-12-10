@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import clsx from "clsx";
-import { Monitor } from "lucide-react";
+import { ArrowLeft, ArrowRight, Monitor, RotateCw } from "lucide-react";
 import { Spinner } from "./ui";
 import { openDialog, useApp } from "../store";
 import { browserStreamUrl, watchBrowser, type BrowserState } from "../lib/previewApi";
@@ -42,7 +42,11 @@ const MULTI_CLICK_SLOP_PX = 4;
 const TEXT_LIMIT = 10_000; // ServerBrowser dispatchViewerInput limits each text message in UTF-16 units.
 const CONTROL_KEYS = [{ key: "Enter", code: "Enter", keyCode: 13 }, { key: "Backspace", code: "Backspace", keyCode: 8 }, { key: "Tab", code: "Tab", keyCode: 9 }, { key: "Escape", code: "Escape", keyCode: 27 }] as const;
 
-export function ComputerScreen({ threadId, tabId, interactive, url = "", className, onControl }: { threadId: string; tabId: string; interactive: boolean; url?: string; className?: string; onControl?: (control: ComputerControl | null) => void }) {
+export type BrowserInspectorConsoleEntry = { id: string; level: string; text: string; at: string };
+export type BrowserInspectorNetworkEntry = { id: string; method: string; url: string; status: number | null; failed: boolean; at: string };
+export type BrowserInspectorSnapshot = { console: BrowserInspectorConsoleEntry[]; network: BrowserInspectorNetworkEntry[] };
+
+export function ComputerScreen({ threadId, tabId, interactive, url = "", className, onControl, onLog, onInspector, pendingNavigateUrl, onPendingNavigated, pendingAction, onPendingActionDone }: { threadId: string; tabId: string; interactive: boolean; url?: string; className?: string; onControl?: (control: ComputerControl | null) => void; onLog?: (line: string) => void; onInspector?: (data: BrowserInspectorSnapshot) => void; pendingNavigateUrl?: string | null; onPendingNavigated?: () => void; pendingAction?: "back" | "forward" | "reload" | null; onPendingActionDone?: () => void }) {
   const img = useRef<HTMLImageElement>(null);
   const ws = useRef<WebSocket | null>(null);
   const viewport = useRef({ width: 1280, height: 800 });
@@ -53,6 +57,16 @@ export function ComputerScreen({ threadId, tabId, interactive, url = "", classNa
   const lastMove = useRef(0);
   const controlCallback = useRef(onControl);
   controlCallback.current = onControl;
+  const inspectorCallback = useRef(onInspector);
+  inspectorCallback.current = onInspector;
+  const pendingNav = useRef(pendingNavigateUrl);
+  pendingNav.current = pendingNavigateUrl;
+  const pendingNavDone = useRef(onPendingNavigated);
+  pendingNavDone.current = onPendingNavigated;
+  const pendingAct = useRef(pendingAction);
+  pendingAct.current = pendingAction;
+  const pendingActDone = useRef(onPendingActionDone);
+  pendingActDone.current = onPendingActionDone;
   const [control, setControl] = useState<ComputerControl | null>(null);
   const [text, setText] = useState("");
   const [address, setAddress] = useState(url);
@@ -64,6 +78,11 @@ export function ComputerScreen({ threadId, tabId, interactive, url = "", classNa
   const [attempt, setAttempt] = useState(0);
   const canInput = interactive && control?.canOperate === true && control.controller === "you";
   useEffect(() => { setAddress(url); setAddressError(null); }, [threadId, tabId, url]);
+  useEffect(() => {
+    if (!canInput) return;
+    const timer = setTimeout(() => img.current?.focus({ preventScroll: true }), 0);
+    return () => clearTimeout(timer);
+  }, [canInput, threadId, tabId]);
   const send = (message: Record<string, unknown>) => {
     if (!interactive || !ownership.current?.canOperate || ownership.current.controller !== "you" || ws.current?.readyState !== WebSocket.OPEN) return false;
     try {
@@ -118,6 +137,12 @@ export function ComputerScreen({ threadId, tabId, interactive, url = "", classNa
         try {
           const message: unknown = JSON.parse(ev.data);
           if (!message || typeof message !== "object") return;
+          if ("type" in message && message.type === "inspector") {
+            inspectorCallback.current?.({
+              console: Array.isArray((message as any).console) ? (message as any).console : [],
+              network: Array.isArray((message as any).network) ? (message as any).network : [],
+            });
+          }
           if ("type" in message && message.type === "viewport" && "width" in message && "height" in message && typeof message.width === "number" && typeof message.height === "number" && Number.isFinite(message.width) && Number.isFinite(message.height) && message.width > 0 && message.height > 0) viewport.current = { width: message.width, height: message.height };
           if ("type" in message && message.type === "control" && "canOperate" in message && typeof message.canOperate === "boolean" && "controller" in message && (message.controller === "you" || message.controller === "agent" || message.controller === "another-viewer" || message.controller === "unclaimed")) {
             const next: ComputerControl = { canOperate: message.canOperate, controller: message.controller };
@@ -127,12 +152,27 @@ export function ComputerScreen({ threadId, tabId, interactive, url = "", classNa
               requested = true;
               socket.send(JSON.stringify({ type: "takeControl" }));
             }
+            if (interactive && next.canOperate && next.controller === "you" && pendingNav.current) {
+              const dest = pendingNav.current;
+              pendingNav.current = null;
+              socket.send(JSON.stringify({ type: "navigate", url: dest }));
+              setAddress(dest);
+              onLog?.(`Navigate → ${dest}`);
+              pendingNavDone.current?.();
+            }
+            if (interactive && next.canOperate && next.controller === "you" && pendingAct.current) {
+              const actType = pendingAct.current;
+              pendingAct.current = null;
+              socket.send(JSON.stringify({ type: actType }));
+              onLog?.(`Page ${actType}`);
+              pendingActDone.current?.();
+            }
           }
         } catch { /* Ignore unknown stream metadata. */ }
         return;
       }
       const el = img.current;
-      if (!el || !(ev.data instanceof Blob)) return;
+      if (!el || !(ev.data instanceof Blob) || ev.data.size === 0) return;
       const url = URL.createObjectURL(ev.data);
       if (pendingUrl) URL.revokeObjectURL(pendingUrl);
       pendingUrl = url;
@@ -149,7 +189,7 @@ export function ComputerScreen({ threadId, tabId, interactive, url = "", classNa
       if (stopped) return;
       ownership.current = null; setControl(null); controlCallback.current?.(null);
       press.current = null; keys.current.clear(); lastClick.current = null;
-      setFailure(ev.code === 4403 ? "This connection cannot watch or control this browser." : ev.code === 4503 ? "The browser host needs setup in T3." : "Couldn't connect to the browser");
+      setFailure(ev.code === 4403 ? "This connection cannot watch or control this browser." : ev.code === 4503 ? "The browser host needs setup in Pixza Engine." : "Couldn't connect to the browser");
       setState(ev.code === 4404 ? "gone" : "error");
     };
     return () => {
@@ -262,39 +302,73 @@ export function ComputerScreen({ threadId, tabId, interactive, url = "", classNa
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
-  });
+  }, [canInput]);
 
   return (
-    <div className={clsx("relative flex flex-col overflow-hidden bg-black", className)}>
-      {canInput && <form className="flex shrink-0 gap-2 px-3 pb-2" onSubmit={event => {
+    <div className={clsx("relative flex min-h-0 flex-col overflow-hidden bg-app text-fg", className)}>
+      {canInput && <form className="flex shrink-0 items-center gap-1.5 border-b border-line bg-sidebar/90 px-3 py-2" onSubmit={event => {
         event.preventDefault();
+        const raw = address.trim();
+        if (!raw) return;
         try {
-          const next = new URL(address.includes(":") ? address.trim() : `https://${address.trim()}`);
+          const candidate = raw.includes(":")
+            ? raw
+            : raw.includes(".") && !raw.includes(" ")
+              ? `https://${raw}`
+              : `https://www.google.com/search?q=${encodeURIComponent(raw)}`;
+          const next = new URL(candidate);
           if (!["http:", "https:"].includes(next.protocol) || next.href.length > 2048 || next.username || next.password) throw new Error("Enter a web address using http or https.");
-          setAddressError(send({ type: "navigate", url: next.href }) ? null : "Take control before opening an address.");
+          const ok = send({ type: "navigate", url: next.href });
+          if (ok) {
+            onLog?.(`Navigate → ${next.href}`);
+            img.current?.focus({ preventScroll: true });
+          }
+          setAddressError(ok ? null : "Take control before opening an address.");
         } catch { setAddressError("Enter a web address using http or https."); }
       }}>
-        <input aria-label="Browser address" aria-invalid={addressError ? true : undefined} type="text" inputMode="url" autoComplete="off" value={address} onChange={event => setAddress(event.target.value)} placeholder="Enter a web address" className="h-10 min-w-0 flex-1 rounded-full bg-white/10 px-4 text-base text-white outline-none focus:ring-1 focus:ring-white/50" />
-        <button type="submit" className="min-h-10 rounded-full bg-white/10 px-4 text-[13px] text-white">Go</button>
+        <button type="button" aria-label="Back" title="Back" onClick={() => {
+          send({ type: "back" });
+          onLog?.("Navigate ← Back");
+          img.current?.focus({ preventScroll: true });
+        }} className="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-elevated/70 text-fg hover:border-line-strong hover:bg-hover"><ArrowLeft size={15} /></button>
+        <button type="button" aria-label="Forward" title="Forward" onClick={() => {
+          send({ type: "forward" });
+          onLog?.("Navigate → Forward");
+          img.current?.focus({ preventScroll: true });
+        }} className="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-elevated/70 text-fg hover:border-line-strong hover:bg-hover"><ArrowRight size={15} /></button>
+        <button type="button" aria-label="Reload" title="Reload" onClick={() => {
+          send({ type: "reload" });
+          onLog?.(`Reload ${url || "page"}`);
+          img.current?.focus({ preventScroll: true });
+        }} className="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-elevated/70 text-fg hover:border-line-strong hover:bg-hover"><RotateCw size={14} /></button>
+        <input aria-label="Browser address" aria-invalid={addressError ? true : undefined} type="text" inputMode="url" autoComplete="off" value={address} onChange={event => setAddress(event.target.value)} placeholder="Search or enter https://..." className="h-8 w-0 min-w-0 flex-1 rounded-lg border border-line bg-app/75 px-3 text-[13px] text-fg outline-none focus:border-line-strong" />
+        <button type="submit" className="h-8 shrink-0 rounded-lg bg-pill px-3.5 text-[12.5px] font-medium text-pill-fg hover:brightness-110">Go</button>
       </form>}
-      {addressError && <p role="alert" className="shrink-0 px-4 pb-2 text-[13px] text-white/70">{addressError}</p>}
-      <div className="relative min-h-0 flex-1">
+      {addressError && <p role="alert" className="shrink-0 bg-danger/10 px-3 py-1.5 text-[12px] text-danger">{addressError}</p>}
+      <div
+        onClick={(event) => {
+          if (canInput && event.target === event.currentTarget) img.current?.focus({ preventScroll: true });
+        }}
+        className={clsx("relative min-h-0 flex-1 bg-neutral-950/95 p-1.5 sm:p-2", canInput && "ring-1 ring-inset ring-emerald-500/25")}
+      >
         <img ref={img} alt="Bot's screen" draggable={false} tabIndex={canInput ? 0 : -1}
           onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={() => releasePress(true)}
           onBlur={() => { releasePress(true); releaseKeys(); lastClick.current = null; }}
           onContextMenu={event => canInput && event.preventDefault()} onKeyDown={key("down")} onKeyUp={key("up")}
           onPaste={event => { if (!canInput) return; event.preventDefault(); const value = event.clipboardData.getData("text"); if (value && !queueText(value)) setText(draft => draft + value); }}
           style={{ touchAction: canInput ? "none" : "auto" }}
-          className={clsx("block h-full w-full object-contain outline-none select-none", canInput && "cursor-default", state !== "live" && "opacity-0")} />
-        {state !== "live" && <div role="status" className="absolute inset-0 grid place-items-center text-center text-[13px] text-white/70"><div>{state === "connecting" ? <Spinner size={18} /> : state === "gone" ? "This page was closed" : failure}{state === "error" && <button type="button" className="mx-auto mt-4 block rounded-full bg-white/10 px-4 py-2" onClick={() => setAttempt(value => value + 1)}>Reconnect browser</button>}</div></div>}
+          className={clsx("block h-full w-full rounded-lg object-contain outline-none select-none", canInput && "cursor-pointer", state !== "live" && "opacity-0")} />
+        {state !== "live" && <div role="status" className="absolute inset-0 grid place-items-center text-center text-[13px] text-muted"><div>{state === "connecting" ? <Spinner size={18} /> : state === "gone" ? "This page was closed" : failure}{state === "error" && <button type="button" className="mx-auto mt-4 block rounded-full border border-line bg-elevated px-4 py-2 text-fg hover:border-line-strong" onClick={() => setAttempt(value => value + 1)}>Reconnect browser</button>}</div></div>}
       </div>
-      {interactive && (canInput || text.length > 0 || textError) && <div className="shrink-0 space-y-2 border-t border-white/15 bg-black p-2 text-[13px]">
-        <form className="flex items-start gap-2" onSubmit={event => { event.preventDefault(); if (queueText(text)) setText(""); }}>
-          <textarea aria-label="Type on computer" aria-describedby={textHintId} aria-invalid={text.length > TEXT_LIMIT || undefined} placeholder="Tap a field above, then type here" value={text} onChange={event => { setText(event.target.value); setTextError(null); }} rows={2} autoComplete="off" className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-base text-white outline-none focus:ring-1 focus:ring-white/50" />
-          <button type="submit" disabled={!canInput || !text || text.length > TEXT_LIMIT} className="rounded-lg bg-white px-3 py-2 text-black disabled:opacity-40">Send</button>
-        </form>
-        <p id={textHintId} role={text.length > TEXT_LIMIT || textError ? "alert" : undefined} className="text-white/70">{text.length > TEXT_LIMIT ? `${text.length.toLocaleString()} / ${TEXT_LIMIT.toLocaleString()} characters. Shorten the text before sending. Your text is kept here.` : textError ?? (!canInput ? "Take control to send this text." : `${text.length.toLocaleString()} / ${TEXT_LIMIT.toLocaleString()} characters`)}</p>
-        <div className="flex gap-2 overflow-x-auto">{CONTROL_KEYS.map(command => <button key={command.key} type="button" disabled={!canInput} className="min-h-9 rounded-lg bg-white/10 px-3 disabled:opacity-40" onClick={() => { send({ type: "key", action: "down", ...command, modifiers: 0 }); send({ type: "key", action: "up", ...command, modifiers: 0 }); }}>{command.key}</button>)}</div>
+      {interactive && (canInput || text.length > 0 || textError) && <div className="shrink-0 border-t border-line bg-sidebar/95 px-3 py-2 text-[12.5px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <form className="flex min-w-[220px] flex-1 items-center gap-1.5" onSubmit={event => { event.preventDefault(); if (queueText(text)) { setText(""); img.current?.focus({ preventScroll: true }); } }}>
+            <textarea aria-label="Type on computer" aria-describedby={textHintId} aria-invalid={text.length > TEXT_LIMIT || undefined} placeholder="Type text to send, or click screen above to type live" value={text} onChange={event => { setText(event.target.value); setTextError(null); }} rows={1} autoComplete="off" className="h-8 min-h-8 w-0 min-w-0 flex-1 resize-none rounded-lg border border-line bg-app/75 px-2.5 py-1.5 text-[13px] text-fg outline-none focus:border-line-strong" />
+            <button type="submit" disabled={!canInput || !text || text.length > TEXT_LIMIT} className="h-8 shrink-0 rounded-lg bg-pill px-3 text-[12px] font-medium text-pill-fg disabled:opacity-40">Send</button>
+          </form>
+          <div className="flex shrink-0 items-center gap-1 overflow-x-auto">{CONTROL_KEYS.map(command => <button key={command.key} type="button" disabled={!canInput} className="h-8 shrink-0 rounded-lg border border-line bg-elevated/80 px-2.5 text-[11.5px] font-medium text-muted hover:border-line-strong hover:text-fg disabled:opacity-40" onClick={() => { send({ type: "key", action: "down", ...command, modifiers: 0 }); send({ type: "key", action: "up", ...command, modifiers: 0 }); img.current?.focus({ preventScroll: true }); }}>{command.key}</button>)}</div>
+          <p id={textHintId} role={text.length > TEXT_LIMIT || textError ? "alert" : undefined} className={clsx("shrink-0 text-[11px]", text.length > TEXT_LIMIT || textError ? "text-danger" : "text-muted")}>{text.length > TEXT_LIMIT ? `${text.length.toLocaleString()} / ${TEXT_LIMIT.toLocaleString()} characters. Shorten the text before sending. Your text is kept here.` : textError ?? (!canInput ? "Take control to send this text." : `${text.length.toLocaleString()} / ${TEXT_LIMIT.toLocaleString()} characters`)}</p>
+        </div>
       </div>}
     </div>
   );

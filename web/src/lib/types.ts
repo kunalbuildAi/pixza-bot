@@ -272,6 +272,7 @@ export type Provider = {
   displayName: string;
   enabled: boolean;
   status: string;
+  message?: string;
   accentColor?: string;
   models: ProviderModel[];
 };

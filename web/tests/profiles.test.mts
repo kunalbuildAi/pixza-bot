@@ -291,8 +291,8 @@ test("ProfileManager renders connection states, Open T3 Code links, and Renew to
   assert.match(dialogText, /Environment changed/);
   assert.match(dialogText, /Archived/);
 
-  // Open T3 Code only appears for personal (token-required) and work (connected), not offline/different-environment/archived.
-  const t3Links = [...document.querySelectorAll("a")].filter((a) => a.textContent?.includes("Open T3 Code"));
+  // Open Engine only appears for personal (token-required) and work (connected), not offline/different-environment/archived.
+  const t3Links = [...document.querySelectorAll("a")].filter((a) => a.textContent?.includes("Open Engine"));
   assert.deepEqual(t3Links.map((a) => a.getAttribute("href")), ["http://127.0.0.1:3773", "http://127.0.0.1:4773"]);
 
   // Renew token button does not appear for personal even when personal has token-required.
@@ -320,8 +320,8 @@ test("ProfileManager Add profile always asks for the profile's own T3 Code envir
     throw new Error(`Unexpected ${url}`);
   };
   await render(h(ProfileManager, { pane: "add", setPane: () => {}, directory: baseDirectory, setDirectory: () => {}, startup: false, setStartup: () => {} }));
-  assert.equal(inputByLabel("T3 Code URL")?.required, true);
-  assert.equal(inputByLabel("T3 Code access token")?.required, true);
+  assert.equal(inputByLabel("Pixza Engine URL")?.required, true);
+  assert.equal(inputByLabel("Pixza Engine access token")?.required, true);
   assert.equal(document.querySelector("select"), null, "no option to reuse the default T3 Code connection");
 });
 
@@ -353,9 +353,9 @@ test("ProfileManager Add profile submits optional t3SecretsDir and surfaces serv
   await setInput(inputByLabel("Profile name"), "Research");
   await click(document.querySelector('input[name="profile-color"][aria-label="purple"]'));
   await click(document.querySelector('input[name="profile-avatar"][aria-label="Code"]'));
-  await setInput(inputByLabel("T3 Code URL"), "http://127.0.0.1:4773");
-  await setInput(inputByLabel("T3 Code access token"), "tok-123");
-  await setInput(inputByLabel("T3 secrets directory (optional)"), "/home/test/.t3-extra/userdata/secrets/files");
+  await setInput(inputByLabel("Pixza Engine URL"), "http://127.0.0.1:4773");
+  await setInput(inputByLabel("Pixza Engine access token"), "tok-123");
+  await setInput(inputByLabel("Engine secrets directory (optional)"), "/home/test/.t3-extra/userdata/secrets/files");
 
   await click(findButton("Add profile"));
   assert.equal(document.querySelector('[role="alert"]')?.textContent, "Choose a different T3 Code environment");
@@ -436,7 +436,7 @@ test("ProfileManager Edit, Archive/Restore, and Renew token dispatch expected PA
 
   // Renew token
   await click(findButton("Renew token"));
-  await setInput(inputByLabel("New T3 Code access token"), "new-tok-999");
+  await setInput(inputByLabel("New Pixza Engine access token"), "new-tok-999");
   await click(findButton("Reconnect profile"));
   const patchCalls = calls.filter((c) => c.url === "/api/profiles/work" && c.method === "PATCH");
   assert.deepEqual(patchCalls.at(-1)?.body, { t3Token: "new-tok-999" });
@@ -605,8 +605,8 @@ test("ProfileManager surfaces gatewayError diagnostics, Restart button, connecti
   // Edit connection fields
   await click(document.querySelector('button[aria-label="Edit Work"]'));
   await setInput(inputByLabel("Profile port"), "3791");
-  await setInput(inputByLabel("T3 Code URL"), "http://127.0.0.1:4883");
-  await setInput(inputByLabel("T3 secrets directory (optional)"), "/tmp/work-secrets-v2");
+  await setInput(inputByLabel("Pixza Engine URL"), "http://127.0.0.1:4883");
+  await setInput(inputByLabel("Engine secrets directory (optional)"), "/tmp/work-secrets-v2");
   await click(findButton("Save"));
   assert.deepEqual(calls.find((c) => c.url === "/api/profiles/work" && c.method === "PATCH")?.body, {
     name: "Work",
@@ -656,7 +656,7 @@ test("ProfileManager submits new t3Token alongside style edits without changing 
 
   await click(document.querySelector('button[aria-label="Edit Work"]'));
   await setInput(inputByLabel("Profile name"), "Work Reauthed");
-  await setInput(inputByLabel("New T3 Code access token (needed to change the URL)"), "  tok-refreshed-42  ");
+  await setInput(inputByLabel("New Pixza Engine access token (needed to change the URL)"), "  tok-refreshed-42  ");
   await click(findButton("Save"));
 
   const patchCall = calls.find((c) => c.url === "/api/profiles/work" && c.method === "PATCH");

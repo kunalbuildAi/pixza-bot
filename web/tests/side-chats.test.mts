@@ -178,5 +178,5 @@ test("queued messages say who sent them, and yours stay plain", () => {
   assert.deepEqual(queuedSender(message({ senderThreadId: "b1", text: "From Roka: done" }), names), { kind: "agent", label: "Roka", text: "done" });
   assert.deepEqual(queuedSender(message({ senderThreadId: "x", text: "From Ada: done" }), names), { kind: "agent", label: "Ada", text: "done" });
   assert.equal(queuedSender(message({ senderThreadId: "x" }), names).label, "Another thread");
-  assert.deepEqual(queuedSender(message({ createdBy: "agent", creationSource: "server" }), names), { kind: "server", label: "T3 Code", text: "hello" });
+  assert.deepEqual(queuedSender(message({ createdBy: "agent", creationSource: "server" }), names), { kind: "server", label: "Pixza Engine", text: "hello" });
 });

@@ -319,7 +319,7 @@ export async function adoptProject(input: { projectId: string; threadId: string 
     const created = await api.adoptProject({ ...rest, section: null, model, ...(environmentId && environmentId !== "local" ? { environmentId } : {}) });
     if (isCustomColor(input.color)) rememberColor(input.color);
     publishBots(await api.bots());
-    if (!created.mainThreadId) throw new Error("The Bot was made but T3 didn't start its conversation");
+    if (!created.mainThreadId) throw new Error("The Bot was made but Pixza Engine didn't start its conversation");
     return created;
   });
   select(bot.slug);
@@ -370,7 +370,7 @@ export function avatarDrawingModel(bot: Bot, s = get()) {
 export async function startAvatarDrawing(bot: Bot, description: string, options = DRAWING_OPTIONS) {
   const main = bot.mainThreadId ? get().threads[bot.mainThreadId] : undefined;
   if (!get().runtimeFeatures.sideChats || !bot.projectId || (main?.archivedAt || main?.lineage.relationshipToParent === "subagent")) {
-    throw new Error("Drawing needs a newer T3 Code, with side chats.");
+    throw new Error("Drawing needs a newer Pixza Engine, with side chats.");
   }
   const model = avatarDrawingModel(bot);
   if (!model) throw new Error("No model is available to draw with.");

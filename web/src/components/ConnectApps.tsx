@@ -4,9 +4,11 @@ import { Modal, Pill, Spinner } from "./ui";
 import { SkillsDialog } from "./SkillsDialog";
 import { watchProviderData } from "../lib/providerData";
 import { parseSkills, type ProviderSkill } from "../lib/skillsApi";
-import { openDialog, useApp } from "../store";
+import { openDialog, openMarketplace, useApp } from "../store";
 import { AppIcon } from "./AppIcon";
 import { executorApi, executorConnectionConfirmed as confirmed, type CatalogEntry, type ExecutorAccount, type ExecutorApp, type ExecutorConnection, type ExecutorRequirement, type ExecutorStatus } from "../lib/executor";
+import { gatewaySignIn, mcpApi, type McpList } from "../lib/mcp";
+import { marketplaceApi, pluginIconDomain, type MarketplaceCatalogItem } from "../lib/marketplace";
 
 type View = { kind: "catalog"; entry: CatalogEntry } | { kind: "list" } | { kind: "app"; app: ExecutorApp } | { kind: "connection"; connection: ExecutorConnection; app: ExecutorApp | null; reconnect?: ExecutorAccount };
 const statusLabel = (app: ExecutorApp) => ({ ready: "Ready", connected: "Connected", "needs-connection": "Needs sign-in", unknown: "Status unavailable" })[app.status];
@@ -25,6 +27,8 @@ export function ConnectApps({ onClose = () => openDialog(null), onBack, initialU
   const [status, setStatus] = useState<ExecutorStatus | null>(null);
   const [statusError, setStatusError] = useState("");
   const [statusPending, setStatusPending] = useState(true);
+  const [builtinPlugins, setBuiltinPlugins] = useState<MarketplaceCatalogItem[] | null>(null);
+  const [mcpList, setMcpList] = useState<McpList | null>(null);
   const [view, setView] = useState<View>({ kind: "list" });
   const [query, setQuery] = useState("");
   const matchingSkills = skills.filter((skill) => [skill.title, skill.name, skill.description].some((value) => value.toLocaleLowerCase().includes(query.toLocaleLowerCase())));
@@ -98,6 +102,18 @@ export function ConnectApps({ onClose = () => openDialog(null), onBack, initialU
   };
   useEffect(() => { void refresh(); }, []);
   useEffect(() => { navigate({ kind: "list" }); loadLink(); }, [initialUrl]);
+
+  useEffect(() => {
+    if (!status || (status.configured && status.hasToken)) return;
+    let active = true;
+    void marketplaceApi.list({ kind: "plugin", installed: true })
+      .then((res) => { if (active) setBuiltinPlugins(res.items ?? []); })
+      .catch(() => { if (active) setBuiltinPlugins([]); });
+    void mcpApi.list()
+      .then((list) => { if (active) setMcpList(list); })
+      .catch(() => { if (active) setMcpList(null); });
+    return () => { active = false; };
+  }, [status?.configured, status?.hasToken]);
 
   useEffect(() => {
     if (!status?.hasToken) return;
@@ -182,11 +198,73 @@ export function ConnectApps({ onClose = () => openDialog(null), onBack, initialU
   const section = (name: string, entries: CatalogEntry[], all: () => void) => entries.length > 0 && <section className="apps-section" key={name}><button className="apps-section-title" onClick={all}>{name}<ChevronRight size={17} /><span>View all</span></button>{entries.map(catalogRow)}</section>;
   const title = view.kind === "catalog" ? view.entry.name : view.kind === "app" ? view.app.name : view.kind === "connection" ? view.app?.name ?? "Connect account" : "Connect apps";
 
-  return <><Modal onClose={onClose} onBack={view.kind !== "list" || shelf || onBack ? back : undefined} backIcon={shelf && view.kind === "list" ? <ChevronLeft size={20} /> : <X size={18} />} title={view.kind === "list" ? title : <span className="sr-only">{title}</span>} className={`connect-apps-sheet h-[min(780px,90vh)] w-[min(640px,96vw)] ${view.kind === "list" ? "" : "connect-app-detail"}`} headerActions={view.kind === "list" ? <Pill variant="soft" className="connected-count" disabled={connectedCount === null} onClick={() => { homeScroll.current = catalogScroll.current?.scrollTop ?? 0; restoreScroll.current = 0; setShelf(true); setInstalledOnly(false); setConnectedOnly(true); }} aria-pressed={connectedOnly}>{statusPending ? <Spinner /> : connectedCount === null ? "Status unavailable" : `${connectedCount} connected`}</Pill> : undefined}>
+  const builtinSummary = !statusPending && status && (!status.configured || !status.hasToken) && builtinPlugins !== null
+    ? `${builtinPlugins.length} built-in`
+    : null;
+
+  return <><Modal onClose={onClose} onBack={view.kind !== "list" || shelf || onBack ? back : undefined} backIcon={shelf && view.kind === "list" ? <ChevronLeft size={20} /> : <X size={18} />} title={view.kind === "list" ? title : <span className="sr-only">{title}</span>} className={`connect-apps-sheet h-[min(780px,90vh)] w-[min(640px,96vw)] ${view.kind === "list" ? "" : "connect-app-detail"}`} headerActions={view.kind === "list" ? <Pill variant="soft" className="connected-count" disabled={connectedCount === null} onClick={() => { homeScroll.current = catalogScroll.current?.scrollTop ?? 0; restoreScroll.current = 0; setShelf(true); setInstalledOnly(false); setConnectedOnly(true); }} aria-pressed={connectedOnly}>{statusPending ? <Spinner /> : connectedCount !== null ? `${connectedCount} connected` : builtinSummary ?? "Status unavailable"}</Pill> : undefined}>
     {statusError && <div role="alert" className="m-4 flex flex-wrap items-center gap-2 rounded-xl border border-line p-3 text-[13px] text-danger"><span className="min-w-0 flex-1 break-words">Couldn't load apps: {statusError}</span><Pill variant="soft" onClick={retryList} disabled={statusPending}>Retry</Pill></div>}
     {error && <div role="alert" className="m-4 flex flex-wrap items-center gap-2 rounded-xl border border-line p-3 text-[13px] text-danger"><span className="min-w-0 flex-1 break-words">{error}</span><Pill variant="soft" onClick={retry} disabled={busy !== null}>Retry</Pill></div>}
     {!status && !statusError && <div className="grid flex-1 place-items-center py-16 text-muted"><Spinner size={18} /></div>}
-    {status && (!status.configured || !status.hasToken) && <div className="dialog-body mx-auto max-w-[420px] px-5 py-12 text-center"><span className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-card text-muted"><Plug size={20} /></span><div className="text-[15px] font-medium">Apps aren't set up yet</div><p className="mt-2 text-[13px] text-muted">The app's Executor connection needs to be configured before accounts can be managed here.</p></div>}
+    {status && (!status.configured || !status.hasToken) && <div className="dialog-body scroll-thin min-h-0 flex-1 overflow-y-auto px-5 py-5">
+      {builtinPlugins && builtinPlugins.length > 0 && <div className="mb-6">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h2 className="text-[13px] font-medium text-muted">Installed Marketplace Plugins ({builtinPlugins.length})</h2>
+          <div className="flex gap-2">
+            <Pill variant="soft" onClick={() => { useApp.setState({ settingsPane: "mcp" }); onClose(); openDialog("settings"); }}>MCP Settings</Pill>
+            <Pill variant="soft" onClick={() => { onClose(); openDialog(null); openMarketplace(); }}>Marketplace</Pill>
+          </div>
+        </div>
+        <div className="space-y-2">
+          {builtinPlugins.map((item) => {
+            const serverName = item.plugin?.serverName ?? item.id;
+            const enabled = item.installs.some((inst) => inst.enabled);
+            const mcpConfigured = Boolean(mcpList?.servers?.[serverName]);
+            const gwState = gatewaySignIn(mcpList, serverName);
+            const gwEntry = mcpList?.gateway?.servers.find((s) => s.name === serverName);
+            const isOauth = item.plugin?.transport === "http" && item.plugin.oauth;
+            const stateText = !enabled
+              ? "Disabled in Marketplace"
+              : gwState === "signed-in"
+                ? "Signed in (MCP Gateway)"
+                : isOauth
+                  ? gwEntry?.unavailable === "labs-off"
+                    ? "MCP server added (OAuth in chat / Pixza MCP Gateway)"
+                    : "Installed (OAuth sign-in in MCP Settings)"
+                  : mcpConfigured
+                    ? "Active in Pixza MCP"
+                    : "Installed";
+            return (
+              <div key={item.id} className="apps-row rounded-xl border border-line bg-card/40 px-3.5 py-2.5">
+                <div className="apps-row-main">
+                  <AppIcon
+                    name={item.name}
+                    domain={pluginIconDomain(item)}
+                    fallback={<Plug size={18} className="text-muted" />}
+                  />
+                  <span className="apps-row-copy">
+                    <span>{item.name} <small className="ml-1 text-[11px] font-normal text-muted">· {item.publisher}</small></span>
+                    <small>{item.summary}</small>
+                    <small className="text-[11px] text-muted">{stateText}</small>
+                  </span>
+                </div>
+                <Pill variant="soft" onClick={() => { useApp.setState({ settingsPane: "mcp" }); onClose(); openDialog("settings"); }}>Manage</Pill>
+              </div>
+            );
+          })}
+        </div>
+      </div>}
+      <div className="mx-auto max-w-[420px] py-6 text-center">
+        <span className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-card text-muted"><Plug size={20} /></span>
+        <div className="text-[15px] font-medium">Apps aren't set up yet</div>
+        <p className="mt-2 text-[13px] text-muted">The app's Executor connection needs to be configured before accounts can be managed here.</p>
+        <p className="mt-3 text-[13px] text-muted">Use Pixza Bot's built-in Marketplace to install GitHub, Notion, Linear, Slack, Canva, Figma, Postgres, and more with no Executor setup.</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <Pill onClick={() => { onClose(); openDialog(null); openMarketplace(); }}>Open Built-in Marketplace</Pill>
+          <Pill variant="soft" onClick={() => { useApp.setState({ settingsPane: "mcp" }); onClose(); openDialog("settings"); }}>MCP Settings</Pill>
+        </div>
+      </div>
+    </div>}
     {status?.hasToken && view.kind === "list" && <>
       <div hidden={!!query.trim()} className="apps-filters" role="tablist" aria-label="App categories">
         {["", ...categories].map((name) => <button key={name} role="tab" aria-selected={!connectedOnly && category === name} onClick={() => { setCategory(name); setConnectedOnly(false); setInstalledOnly(false); setShelf(false); restoreScroll.current = 0; }}>{name ? categoryLabel(name) : "All"}</button>)}

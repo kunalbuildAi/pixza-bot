@@ -8,6 +8,8 @@ import { promises as fs } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { CONTACT_FIELDS, repeatedValues, matchesSite, siteDomain, type Vault } from "./vault.mts";
+import type { BotGuardrails } from "../shared/phase4.mts";
+import { matchesExactOrigin } from "./guardrails.mts";
 
 /** Tool arguments as an MCP client sent them; each tool checks the fields it uses. */
 type ToolArgs = Record<string, any>;
@@ -37,6 +39,7 @@ export interface BotToolsDeps {
   log?: (line: string) => void;
   secretFileTtlMs?: number;
   extra?: ExtraTools | null | (() => ExtraTools | null | Promise<ExtraTools | null>);
+  getGuardrails?: (botSlug: string) => BotGuardrails;
 }
 
 const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
@@ -79,7 +82,7 @@ export const TOOLS = [
     name: "vault_save_login",
     title: "Save a login to the Vault",
     description:
-      "Save a password, API token or key the user gave you to the Vault, so every Bot can use it later. First ask for the secret with T3's request_secret tool, delivery \"file\" (it shows the user a secure card); then pass the file it returns here, without reading it. The file is moved into the Vault and deleted. A login with the same site and username is updated. Returns {saved:true, loginId}.",
+      "Save a password, API token or key the user gave you to the Vault, so every Bot can use it later. First ask for the secret with Pixza Engine's request_secret tool, delivery \"file\" (it shows the user a secure card); then pass the file it returns here, without reading it. The file is moved into the Vault and deleted. A login with the same site and username is updated. Returns {saved:true, loginId}.",
     inputSchema: {
       type: "object",
       properties: {
@@ -153,7 +156,7 @@ function toolJson(value: unknown): ToolResult {
  * `extra` adds more tools to the same server (the Projects board): { tools, call(name, args, { botFor }) },
  * or a function returning that or null, asked on every request, so a switched-off feature's tools are neither listed nor callable.
  */
-export function createBotTools({ vault, findBotByThread, listTabs, typeIntoTab, secretsDir, tokenDir, log = () => {}, secretFileTtlMs = SECRET_FILE_TTL_MS, extra: extraTools = null }: BotToolsDeps) {
+export function createBotTools({ vault, findBotByThread, listTabs, typeIntoTab, secretsDir, tokenDir, log = () => {}, secretFileTtlMs = SECRET_FILE_TTL_MS, extra: extraTools = null, getGuardrails }: BotToolsDeps) {
   // Files from an earlier run have no timer left to delete them.
   const ready = tokenDir ? fs.rm(tokenDir, { recursive: true, force: true }).then(() => fs.mkdir(tokenDir, { recursive: true, mode: 0o700 })).catch(() => {}) : Promise.resolve();
 
@@ -164,7 +167,7 @@ export function createBotTools({ vault, findBotByThread, listTabs, typeIntoTab, 
     try {
       [real, root] = await Promise.all([fs.realpath(String(file ?? "")), fs.realpath(secretsDir)]);
     } catch {
-      throw new Error("That secret file doesn't exist. It may have expired (T3 deletes them after 24 hours); ask the user again with request_secret, delivery \"file\".");
+      throw new Error("That secret file doesn't exist. It may have expired (Pixza Engine deletes them after 24 hours); ask the user again with request_secret, delivery \"file\".");
     }
     if (path.dirname(real) !== root) throw new Error("secretFile must be the file request_secret returned.");
     const st = await fs.stat(real);
@@ -206,11 +209,20 @@ export function createBotTools({ vault, findBotByThread, listTabs, typeIntoTab, 
       if (onSite.length !== 1) return toolError(`You have several tabs open; pass tabId. Tabs: ${tabs.map((t) => `${t.tabId} (${hostOf(t.url)})`).join(", ")}`);
       tab = onSite[0];
     }
-    if (!websites.some(site => matchesSite(tab.url, site))) {
+    const guard = getGuardrails?.(bot.slug);
+    const originMatched = guard?.requireVaultOriginMatch
+      ? websites.some((site) => matchesExactOrigin(tab.url, site))
+      : websites.some((site) => matchesSite(tab.url, site));
+    if (!originMatched) {
       log(`vault: refused ${field} fill for login ${login.id} on ${hostOf(tab.url)} (saved for ${domain}), bot ${bot.slug}`);
       return toolError(
-        `Refused: your tab is on ${hostOf(tab.url) || "an unknown page"}, but this login is saved for ${domain} (and its subdomains). ` +
+        `Refused: your tab is on ${hostOf(tab.url) || "an unknown page"}, but this login is saved for ${domain}${guard?.requireVaultOriginMatch ? " (exact origin required by Guardrails)" : " (and its subdomains)"}. ` +
           `A lookalike site could take the password. If this really is the same service, ask the user (question tool) to confirm and add this site to the login in Settings › Vault, or to sign in themselves with Take over.`,
+      );
+    }
+    if (field === "password" && guard?.requireVaultConfirm && args.confirmed !== true) {
+      return toolError(
+        `Confirmation required before filling password for ${domain}. Ask the user first via request/question tool, then retry vault_fill_password with confirmed: true.`,
       );
     }
     await typeIntoTab({ threadId: args.threadId, tabId: tab.tabId, text: value });

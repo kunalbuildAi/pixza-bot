@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import clsx from "clsx";
-import { Archive, ArrowLeftRight, Bot as BotIcon, BriefcaseBusiness, FolderKanban, CircleCheck, ArrowUp, ArrowDown, RotateCcw, Check, ChevronDown, ChevronRight, ChevronUp, CloudDownload, Copy, Ellipsis, EyeOff, Eye, Folder, FolderInput, FolderPlus, Gauge, Grid2x2Plus, LayoutGrid, ListChecks, LogOut, MailOpen, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Pin, PinOff, Plus, Search, Send, Settings as SettingsIcon, Smartphone, Star, Trash2, Users, WandSparkles, Map as MapIcon } from "lucide-react";
+import { Archive, ArrowLeftRight, Bot as BotIcon, BriefcaseBusiness, FolderKanban, CircleCheck, ArrowUp, ArrowDown, RotateCcw, Check, ChevronDown, ChevronRight, ChevronUp, CloudDownload, Copy, Ellipsis, EyeOff, Eye, Folder, FolderInput, FolderPlus, Gauge, Grid2x2Plus, LayoutGrid, ListChecks, LogOut, MailOpen, PanelLeftClose, PanelLeftOpen, Paperclip, Pencil, Pin, PinOff, Plus, Search, Send, Settings as SettingsIcon, Smartphone, Star, Store, Trash2, Users, WandSparkles, Map as MapIcon } from "lucide-react";
 import { useWorkRows } from "./useWorkOverview";
 import { needsYouCount } from "../lib/workOverview";
 import { ProfileSwitcher } from "./ProfileSwitcher";
@@ -11,7 +11,7 @@ import { Menu, Modal, Pill, RoundButton, type MenuItem } from "./ui";
 import { useUsagePeak } from "./useUsagePeak";
 import { UpdatePopover, useUpdateNotice } from "./RemoteAccess";
 import { StarReminder } from "./StarReminder";
-import { archiveThread, archivedInT3, unarchiveBotProject, ensureBotSection, forgetDeviceCopy, isSettled, setThreadDone, botMainThreadKey, botStatus, mainThread, markThreadRead, quietRoutinePass, markThreadUnread, openDialog, openProjects, prefetchBotThread, saveSettings, select, setSidebarCompact, toast, updateBot, useApp, useProjectsOn, type BotStatus, openBotMap, openWork } from "../store";
+import { archiveThread, archivedInT3, unarchiveBotProject, ensureBotSection, forgetDeviceCopy, isSettled, setThreadDone, botMainThreadKey, botStatus, mainThread, markThreadRead, quietRoutinePass, markThreadUnread, openDialog, openMarketplace, openProjects, prefetchBotThread, saveSettings, select, setSidebarCompact, toast, updateBot, useApp, useProjectsOn, type BotStatus, openBotMap, openWork } from "../store";
 import { followBoard, isOpenTask, useBoard } from "../lib/projects";
 import { copyText } from "../lib/t3";
 import { api, signOutTarget } from "../lib/api";
@@ -279,6 +279,7 @@ export function Sidebar({ wide = false }: { wide?: boolean }) {
     <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4">
       <div className="flex justify-center"><ProfileSwitcher /></div>
       <WorkRow compact current={page === "work"} />
+      <MarketplaceRow compact current={page === "marketplace"} />
       {[pinned, ...groups.map((g) => g.bots)].filter((group) => group.length).map((group, index) => <div key={index} className="flex flex-col items-center gap-2 border-b border-line py-3 last:border-0">{group.map((bot) => {
         const status = botStatus(bot);
         const role = botRole(bot);
@@ -295,8 +296,16 @@ export function Sidebar({ wide = false }: { wide?: boolean }) {
   </aside>;
 
   return (
-    <aside aria-description="Toggle compact sidebar" aria-keyshortcuts="Meta+B" className={clsx("bot-sidebar flex h-full shrink-0 flex-col bg-sidebar", wide ? "mobile-home w-full" : "")} style={wide ? undefined : { width }}>
-      <div className="sidebar-header flex h-[52px] shrink-0 items-center justify-end gap-2 px-3">
+    <aside aria-description="Toggle compact sidebar" aria-keyshortcuts="Meta+B" className={clsx("bot-sidebar flex h-full shrink-0 flex-col border-r border-line bg-sidebar", wide ? "mobile-home w-full border-r-0" : "")} style={wide ? undefined : { width }}>
+      <div className="sidebar-header flex h-[54px] shrink-0 items-center justify-end gap-1.5 border-b border-line/70 px-3">
+        {!wide && (
+          <div className="mr-auto flex min-w-0 items-center gap-2">
+            <span className="workspace-brand-mark grid size-7 shrink-0 place-items-center rounded-[9px] text-fg" aria-hidden="true">
+              <BotIcon size={15} />
+            </span>
+            <span className="truncate text-[13.5px] font-semibold tracking-tight text-fg">Pixza Bot</span>
+          </div>
+        )}
         <ProfileSwitcher />
         <RoundButton onClick={() => openDialog("search")} title="Search (⌘K)" aria-label="Search">
           <Search size={wide ? 19 : 15} />
@@ -313,10 +322,23 @@ export function Sidebar({ wide = false }: { wide?: boolean }) {
 
       <div ref={list} onScroll={wide ? measureAttention : undefined} className="bot-list scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         <NeedsYouRow large={wide} />
-        <div className={clsx("mb-1 grid gap-1", projectsOn && "grid-cols-2")}>
+        <div className={clsx("mb-2 grid gap-1.5 pt-1", projectsOn && "grid-cols-2")}>
           {projectsOn && <ProjectsRow large={wide} current={page === "projects"} short />}
           <MapRow large={wide} current={page === "map"} />
           <WorkRow large={wide} current={page === "work"} />
+          <MarketplaceRow large={wide} current={page === "marketplace"} />
+        </div>
+        <div className="mb-1.5 flex items-center justify-between px-2.5 pt-1">
+          <span className="text-[11px] font-semibold tracking-wider text-faint uppercase">Agents</span>
+          {!wide && (
+            <button
+              type="button"
+              onClick={() => openDialog("new-bot")}
+              className="text-[11px] font-medium text-muted hover:text-fg"
+            >
+              + New
+            </button>
+          )}
         </div>
         {pinned.length > 0 && (
           <div {...dropProps("pinned", { pinned: true })} className={clsx("pinned-bots flex flex-wrap gap-1 rounded-[10px] px-1 pt-1 pb-3", dropZone === "pinned" && "bg-hover")}>
@@ -416,9 +438,9 @@ function ProjectsRow({ large, current, short = false }: { large: boolean; curren
   useEffect(() => followBoard(), []);
   const open = useBoard((s) => (s.status === "ready" ? Object.values(s.items).filter(isOpenTask).length : null));
   return (
-    <button onClick={() => openProjects()} aria-current={current ? "page" : undefined} className={clsx("projects-nav flex w-full min-w-0 items-center gap-3 rounded-[10px] px-2 text-left transition-colors", large ? "py-[9px]" : "py-[7px]", current ? "bg-active" : "hover:bg-hover")}>
-      <span className={clsx("grid shrink-0 place-items-center rounded-[12px] border border-line text-muted", large ? "size-11" : "size-9")}><FolderKanban size={large ? 20 : 17} /></span>
-      <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] leading-5">Projects</span><span className="block truncate text-[12.5px] leading-[18px] text-muted">{open === null ? short ? "To-dos" : "To-dos, machines, what's running" : open ? `${open}${short ? "" : " open"} to-do${open === 1 ? "" : "s"}` : "Nothing open"}</span></span>
+    <button onClick={() => openProjects()} aria-current={current ? "page" : undefined} className={clsx("projects-nav sidebar-nav-tile flex w-full min-w-0 items-center gap-3 rounded-[10px] px-2 text-left transition-colors", large ? "py-[9px]" : "py-[7px]", current ? "bg-active" : "hover:bg-hover")}>
+      <span className={clsx("grid shrink-0 place-items-center rounded-[12px] border border-line bg-elevated/70 text-muted", large ? "size-11" : "size-9")}><FolderKanban size={large ? 20 : 17} /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] leading-5 font-medium">Projects</span><span className="block truncate text-[12.5px] leading-[18px] text-muted">{open === null ? short ? "To-dos" : "To-dos, machines, what's running" : open ? `${open}${short ? "" : " open"} to-do${open === 1 ? "" : "s"}` : "Nothing open"}</span></span>
     </button>
   );
 }
@@ -437,19 +459,47 @@ function NeedsYouRow({ large }: { large: boolean }) {
 function WorkRow({ large, compact, current }: { large?: boolean; compact?: boolean; current: boolean }) {
   const count = needsYouCount(useWorkRows());
   return <button type="button" onClick={openWork} aria-label="Work" aria-description={count ? `${count} waiting for you` : undefined} title={compact ? "Work" : undefined} aria-current={current ? "page" : undefined}
-    className={clsx("relative flex min-w-0 items-center rounded-[10px] text-left transition-colors", compact ? "mt-2 size-[54px] justify-center" : "col-span-full w-full gap-3 px-2", !compact && (large ? "py-[9px]" : "py-[7px]"), current ? "bg-active" : "hover:bg-hover")}>
-    <span className={clsx("grid shrink-0 place-items-center rounded-[12px] text-muted", !compact && "border border-line", large ? "size-11" : "size-9")}><BriefcaseBusiness size={large ? 20 : 17} aria-hidden="true" /></span>
-    {!compact && <span className="min-w-0 flex-1 text-[13.5px]">Work</span>}
+    className={clsx("sidebar-nav-tile relative flex min-w-0 items-center rounded-[10px] text-left transition-colors", compact ? "mt-2 size-[54px] justify-center" : "col-span-full w-full gap-3 px-2", !compact && (large ? "py-[9px]" : "py-[7px]"), current ? "bg-active" : "hover:bg-hover")}>
+    <span className={clsx("grid shrink-0 place-items-center rounded-[12px] text-muted", !compact && "border border-line bg-elevated/70", large ? "size-11" : "size-9")}><BriefcaseBusiness size={large ? 20 : 17} aria-hidden="true" /></span>
+    {!compact && <span className="min-w-0 flex-1 text-[13.5px] font-medium">Work</span>}
     {compact && count > 0 && <span className="absolute top-0 right-0 min-w-5 rounded-full bg-attention px-1 py-0.5 text-center text-[11px] font-semibold leading-4 text-app" aria-hidden="true">{count}</span>}
   </button>;
+}
+
+function MarketplaceRow({ large, compact, current }: { large?: boolean; compact?: boolean; current: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={openMarketplace}
+      aria-label="Marketplace"
+      title={compact ? "Marketplace" : undefined}
+      aria-current={current ? "page" : undefined}
+      className={clsx(
+        "sidebar-nav-tile relative flex min-w-0 items-center rounded-[10px] text-left transition-colors",
+        compact ? "mt-1 size-[54px] justify-center" : "col-span-full w-full gap-3 px-2",
+        !compact && (large ? "py-[9px]" : "py-[7px]"),
+        current ? "bg-active" : "hover:bg-hover",
+      )}
+    >
+      <span className={clsx("grid shrink-0 place-items-center rounded-[12px] text-muted", !compact && "border border-line bg-elevated/70", large ? "size-11" : "size-9")}>
+        <Store size={large ? 20 : 17} aria-hidden="true" />
+      </span>
+      {!compact && (
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13.5px] leading-5 font-medium">Marketplace</span>
+          <span className="block truncate text-[12.5px] leading-[18px] text-muted">Agents, apps, skills</span>
+        </span>
+      )}
+    </button>
+  );
 }
 
 function MapRow({ large, current }: { large: boolean; current: boolean }) {
   const count = useApp((s) => Object.values(s.bots).filter((bot) => !bot.hidden).length);
   return (
-    <button type="button" onClick={openBotMap} aria-current={current ? "page" : undefined} className={clsx("projects-nav flex w-full min-w-0 items-center gap-3 rounded-[10px] px-2 text-left transition-colors", large ? "py-[9px]" : "py-[7px]", current ? "bg-active" : "hover:bg-hover")}>
-      <span className={clsx("grid shrink-0 place-items-center rounded-[12px] border border-line text-muted", large ? "size-11" : "size-9")}><MapIcon size={large ? 20 : 17} aria-hidden="true" /></span>
-      <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] leading-5">Bot Map</span><span className="block truncate text-[12.5px] leading-[18px] text-muted">{count} Bot{count === 1 ? "" : "s"}</span></span>
+    <button type="button" onClick={openBotMap} aria-current={current ? "page" : undefined} className={clsx("projects-nav sidebar-nav-tile flex w-full min-w-0 items-center gap-3 rounded-[10px] px-2 text-left transition-colors", large ? "py-[9px]" : "py-[7px]", current ? "bg-active" : "hover:bg-hover")}>
+      <span className={clsx("grid shrink-0 place-items-center rounded-[12px] border border-line bg-elevated/70 text-muted", large ? "size-11" : "size-9")}><MapIcon size={large ? 20 : 17} aria-hidden="true" /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] leading-5 font-medium">Bot Map</span><span className="block truncate text-[12.5px] leading-[18px] text-muted">{count} Bot{count === 1 ? "" : "s"}</span></span>
     </button>
   );
 }
@@ -476,7 +526,7 @@ function BotRow({ bot, selected, onMenu, large, visible }: { large: boolean; vis
       onClick={() => select(bot.slug)}
       prefetch={bot}
       onMenu={(e) => onMenu(e, bot)}
-      className={clsx("bot-row flex w-full items-center gap-3 rounded-[10px] px-2 py-[9px] text-left transition-colors", selected ? "bg-active" : "hover:bg-hover")}
+      className={clsx("bot-row relative flex w-full items-center gap-3 rounded-[10px] px-2 py-[9px] text-left transition-colors", selected ? "bot-row-active bg-active font-medium" : "hover:bg-hover")}
     >
       <ActivityAvatar threadId={bot.mainThreadId} status={st} quietWaiting={large} shape={bot.shape} color={bot.color} material={bot.material} picture={bot.avatarImage} petdex={bot.avatarPetdex} size={large ? 44 : 36} />
       <span className="min-w-0 flex-1">
@@ -525,12 +575,15 @@ function AccountRow({ compact = false }: { compact?: boolean }) {
       >
         <span className="relative grid size-7 place-items-center rounded-full bg-pill-soft text-[12px] font-medium">
           {name[0]?.toUpperCase()}
-          <span className={clsx("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[var(--bg-sidebar)]", connection === "open" ? "bg-success" : connection === "connecting" ? "bg-attention" : "bg-danger")} title={`T3 ${connection}`} />
+          <span className={clsx("absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[var(--bg-sidebar)]", connection === "open" ? "bg-success" : connection === "connecting" ? "bg-attention" : "bg-danger")} title={`Pixza Engine ${connection}`} />
         </span>
-        {!compact && <span className="truncate text-[13.5px]">{name}</span>}
+        {!compact && <span className="truncate text-[13.5px] font-medium">{name}</span>}
       </button>
       {!compact && <RoundButton onClick={() => openDialog("connect-apps")} title="Connect apps" aria-label="Connect apps">
         <LayoutGrid size={15} />
+      </RoundButton>}
+      {!compact && <RoundButton onClick={() => { useApp.setState({ settingsPane: "overview" }); openDialog("settings"); }} title="Settings (⌘,)" aria-label="Workspace settings">
+        <SettingsIcon size={15} />
       </RoundButton>}
       {!compact && <UpdateButton />}
       {menu && <AccountMenu {...menu} onClose={() => setMenu(null)} />}
@@ -591,7 +644,7 @@ function AccountMenu({ x, y, onClose }: { x: number; y: number; onClose: () => v
       y={y}
       onClose={onClose}
       items={[
-        { label: "Get Threebot for mobile", icon: <Smartphone size={14} />, onSelect: () => openDialog("mobile") },
+        { label: "Get Pixza Bot for mobile", icon: <Smartphone size={14} />, onSelect: () => openDialog("mobile") },
         { label: "Usage", icon: <Gauge size={14} />, detail: usagePeak === null ? undefined : `${usagePeak}% used`, chevron: true, onSelect: () => { useApp.setState({ settingsPane: "usage" }); openDialog("settings"); } },
         { label: "Settings", icon: <SettingsIcon size={14} />, onSelect: () => openDialog("settings") },
         "divider",

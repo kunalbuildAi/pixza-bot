@@ -1,7 +1,7 @@
 // Threebot's own model selector. It lists T3's providers and models and writes a T3 model selection,
 // so a choice here is the same choice in T3 Code.
 import clsx from "clsx";
-import { Check, ChevronRight, Star } from "lucide-react";
+import { Check, ChevronRight, Layers, Plug, Star } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { applyModelPreferences, rankModelPickerSearch } from "../lib/modelPicker";
 import {
@@ -15,7 +15,7 @@ import {
   selectionForModel,
 } from "../lib/modelTraits";
 import type { ModelSelection, Provider, ProviderModel } from "../lib/types";
-import { useApp } from "../store";
+import { openDialog, toast, updateT3ProviderSettings, useApp } from "../store";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Modal, Pill, Switch } from "./ui";
 
@@ -85,6 +85,7 @@ export function ModelPicker({ value, onChange, trigger, triggerRef, triggerClass
   confirmStep?: ModelConfirmStep;
 }) {
   const providers = useApp((s) => s.providers);
+  const allProviders = useApp((s) => s.allProviders);
   const [open, setOpen] = useState(false);
   const openSheet = () => setOpen(true);
   return <>
@@ -94,7 +95,7 @@ export function ModelPicker({ value, onChange, trigger, triggerRef, triggerClass
         <ChevronRight size={15} className="go" />
       </button>
     )}
-    {open && <ModelSheet providers={providers} value={value} onChange={onChange} onClose={() => setOpen(false)} title={title} note={note} confirmStep={confirmStep} />}
+    {open && <ModelSheet providers={providers} allProviders={allProviders} value={value} onChange={onChange} onClose={() => setOpen(false)} title={title} note={note} confirmStep={confirmStep} />}
   </>;
 }
 
@@ -105,9 +106,13 @@ type ListedItem = {
   displayName: string;
 };
 
-function ModelSheet({ providers, value, onChange, onClose, title, note, confirmStep }: { providers: Provider[]; value: ModelSelection | null; onChange: (selection: ModelSelection) => void; onClose: () => void; title: string; note?: string; confirmStep?: ModelConfirmStep }) {
+function ModelSheet({ providers, allProviders, value, onChange, onClose, title, note, confirmStep }: { providers: Provider[]; allProviders: Provider[]; value: ModelSelection | null; onChange: (selection: ModelSelection) => void; onClose: () => void; title: string; note?: string; confirmStep?: ModelConfirmStep }) {
   const preferences = useApp((s) => s.providerModelPreferences);
-  const [activeTab, setActiveTab] = useState<string>(value?.instanceId ?? providers[0]?.instanceId ?? "favorites");
+  const providerInstances = useApp((s) => s.providerInstances);
+  const readyIds = new Set(providers.map((p) => p.instanceId));
+  const inactiveProviders = allProviders.filter((p) => !readyIds.has(p.instanceId));
+  const [enablingId, setEnablingId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<string>(value?.instanceId ?? providers[0]?.instanceId ?? allProviders[0]?.instanceId ?? "favorites");
   const [query, setQuery] = useState("");
   const [favorites, setFavorites] = useState<Set<string>>(() => readFavoriteKeys());
   // The step keeps the pick that waits for the caller; leaving it restores the list and its focus.
@@ -135,7 +140,23 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
 
   // Determine items to display
   let items: ListedItem[] = [];
-  if (activeTab === "favorites") {
+  if (activeTab === "all") {
+    for (const p of providers) {
+      for (const m of applyModelPreferences(p.models, preferences[p.instanceId])) {
+        items.push({ model: m, instanceId: p.instanceId, driver: p.driver, displayName: p.displayName });
+      }
+    }
+    if (query.trim()) {
+      items = rankModelPickerSearch(items, query, (it) => ({
+        driver: it.driver,
+        providerDisplayName: it.displayName,
+        name: it.model.name,
+        shortName: it.model.shortName,
+        subProvider: it.model.subProvider,
+        isFavorite: isFavorite(it.instanceId, it.model.slug),
+      }));
+    }
+  } else if (activeTab === "favorites") {
     for (const p of providers) {
       for (const m of applyModelPreferences(p.models, preferences[p.instanceId])) {
         if (isFavorite(p.instanceId, m.slug)) {
@@ -154,7 +175,8 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
       }));
     }
   } else {
-    const provider = providers.find((p) => p.instanceId === activeTab) ?? providers[0];
+    const selectedInactive = inactiveProviders.find((p) => p.instanceId === activeTab);
+    const provider = selectedInactive ? undefined : (providers.find((p) => p.instanceId === activeTab) ?? providers[0]);
     const listed = provider ? applyModelPreferences(provider.models, preferences[provider.instanceId]) : [];
     const ranked = query.trim()
       ? rankModelPickerSearch(listed, query, (m) => ({
@@ -217,14 +239,14 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
       {note && !stepSelection && <p className="shrink-0 border-b border-line px-4 py-2 text-[12px] leading-relaxed text-muted">{note}</p>}
       <div className={clsx("dialog-body flex flex-col sm:flex-row p-0 overflow-hidden", stepSelection ? "h-auto" : "h-[480px] max-h-[75vh]")}>
         {/* Left vertical sidebar (desktop) */}
-        {providers.length > 0 && !stepSelection && (
-          <div className="hidden sm:flex flex-col w-12 shrink-0 border-r border-line bg-[var(--bg-card)]/40 p-1.5 gap-1.5 items-center" role="tablist" aria-label="Providers">
+        {(providers.length > 0 || inactiveProviders.length > 0) && !stepSelection && (
+          <div className="hidden sm:flex flex-col w-12 shrink-0 border-r border-line bg-[var(--bg-card)]/40 p-1.5 gap-1.5 items-center overflow-y-auto scroll-thin" role="tablist" aria-label="Providers">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "favorites"}
               className={clsx(
-                "model-sidebar-btn model-tab size-9 rounded-xl flex items-center justify-center transition-colors",
+                "model-sidebar-btn model-tab size-9 shrink-0 rounded-xl flex items-center justify-center transition-colors",
                 activeTab === "favorites" ? "bg-[var(--pill)] text-[var(--pill-fg)] shadow-xs" : "text-muted hover:bg-[var(--bg-hover)] hover:text-foreground"
               )}
               onClick={() => { setActiveTab("favorites"); setQuery(""); }}
@@ -234,7 +256,22 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
               <Star size={17} className={activeTab === "favorites" ? "fill-current" : ""} />
               <span className="sr-only">Favorites</span>
             </button>
-            <div className="w-5 h-px bg-line my-0.5" />
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "all"}
+              className={clsx(
+                "model-sidebar-btn model-tab size-9 shrink-0 rounded-xl flex items-center justify-center transition-colors",
+                activeTab === "all" ? "bg-[var(--pill)] text-[var(--pill-fg)] shadow-xs" : "text-muted hover:bg-[var(--bg-hover)] hover:text-foreground"
+              )}
+              onClick={() => { setActiveTab("all"); setQuery(""); }}
+              title="All Models"
+              aria-label="All Models"
+            >
+              <Layers size={16} />
+              <span className="sr-only">All Models</span>
+            </button>
+            <div className="w-5 h-px shrink-0 bg-line my-0.5" />
             {providers.map((p) => {
               const isSelected = activeTab === p.instanceId;
               return (
@@ -244,7 +281,7 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
                   role="tab"
                   aria-selected={isSelected}
                   className={clsx(
-                    "model-sidebar-btn model-tab size-9 rounded-xl flex items-center justify-center transition-colors",
+                    "model-sidebar-btn model-tab size-9 shrink-0 rounded-xl flex items-center justify-center transition-colors",
                     isSelected ? "bg-[var(--pill)] text-[var(--pill-fg)] shadow-xs" : "text-muted hover:bg-[var(--bg-hover)] hover:text-foreground"
                   )}
                   onClick={() => { setActiveTab(p.instanceId); setQuery(""); }}
@@ -256,11 +293,33 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
                 </button>
               );
             })}
+            {inactiveProviders.length > 0 && <div className="w-5 h-px shrink-0 bg-line/70 my-0.5" />}
+            {inactiveProviders.map((p) => {
+              const isSelected = activeTab === p.instanceId;
+              return (
+                <button
+                  key={p.instanceId}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  className={clsx(
+                    "model-sidebar-btn model-tab size-9 shrink-0 rounded-xl flex items-center justify-center transition-colors",
+                    isSelected ? "bg-[var(--pill)] text-[var(--pill-fg)] shadow-xs" : "opacity-45 hover:opacity-90 hover:bg-[var(--bg-hover)] text-muted"
+                  )}
+                  onClick={() => { setActiveTab(p.instanceId); setQuery(""); }}
+                  title={`${p.displayName} (Not enabled)`}
+                  aria-label={`${p.displayName} (Not enabled)`}
+                >
+                  <ProviderInstanceIcon driver={p.driver} displayName={p.displayName} className="size-4" iconClassName="size-4" />
+                  <span className="sr-only">{p.displayName}</span>
+                </button>
+              );
+            })}
           </div>
         )}
 
         {/* Mobile top tabs */}
-        {providers.length > 0 && !stepSelection && (
+        {(providers.length > 0 || inactiveProviders.length > 0) && !stepSelection && (
           <div className="flex sm:hidden overflow-x-auto p-2 border-b border-line gap-1.5 shrink-0" role="tablist" aria-label="Providers">
             <button
               type="button"
@@ -275,8 +334,22 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
               <Star size={13} className={activeTab === "favorites" ? "fill-current" : ""} />
               <span>Favorites</span>
             </button>
-            {providers.map((p) => {
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "all"}
+              className={clsx(
+                "model-mobile-tab model-tab inline-flex h-8 items-center gap-1.5 px-3 rounded-full text-xs transition-colors shrink-0",
+                activeTab === "all" ? "bg-[var(--pill)] text-[var(--pill-fg)] font-medium" : "bg-[var(--bg-card)] text-muted hover:bg-[var(--bg-hover)]"
+              )}
+              onClick={() => { setActiveTab("all"); setQuery(""); }}
+            >
+              <Layers size={13} />
+              <span>All</span>
+            </button>
+            {[...providers, ...inactiveProviders].map((p) => {
               const isSelected = activeTab === p.instanceId;
+              const isReady = readyIds.has(p.instanceId);
               return (
                 <button
                   key={p.instanceId}
@@ -285,7 +358,7 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
                   aria-selected={isSelected}
                   className={clsx(
                     "model-mobile-tab model-tab inline-flex h-8 items-center gap-1.5 px-3 rounded-full text-xs transition-colors shrink-0",
-                    isSelected ? "bg-[var(--pill)] text-[var(--pill-fg)] font-medium" : "bg-[var(--bg-card)] text-muted hover:bg-[var(--bg-hover)]"
+                    isSelected ? "bg-[var(--pill)] text-[var(--pill-fg)] font-medium" : isReady ? "bg-[var(--bg-card)] text-muted hover:bg-[var(--bg-hover)]" : "bg-[var(--bg-card)]/60 text-muted/70 hover:bg-[var(--bg-hover)]"
                   )}
                   onClick={() => { setActiveTab(p.instanceId); setQuery(""); }}
                 >
@@ -319,10 +392,77 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
             aria-label="Search models"
           />
           <div className="model-list flex-1 overflow-y-auto" role="radiogroup" aria-label="Models">
+            {(() => {
+              const selectedInactive = inactiveProviders.find((p) => p.instanceId === activeTab);
+              if (selectedInactive) {
+                const prev = providerInstances[selectedInactive.instanceId] ?? {};
+                const prevCfg = prev.config && typeof prev.config === "object" ? (prev.config as Record<string, unknown>) : {};
+                return (
+                  <div className="flex flex-col items-center justify-center p-6 text-center gap-3">
+                    <ProviderInstanceIcon driver={selectedInactive.driver} displayName={selectedInactive.displayName} className="size-8 text-fg" iconClassName="size-8" />
+                    <div>
+                      <div className="text-[14px] font-medium text-fg">{selectedInactive.displayName}</div>
+                      <p className="mt-1 text-[12px] text-muted max-w-[280px]">
+                        {selectedInactive.message || `${selectedInactive.displayName} is currently disabled (${selectedInactive.status}).`}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <Pill
+                        disabled={enablingId === selectedInactive.instanceId}
+                        onClick={() => {
+                          setEnablingId(selectedInactive.instanceId);
+                          void updateT3ProviderSettings({
+                            providerInstances: {
+                              ...providerInstances,
+                              [selectedInactive.instanceId]: {
+                                ...prev,
+                                driver: selectedInactive.driver,
+                                displayName: (typeof prev.displayName === "string" && prev.displayName) || selectedInactive.displayName,
+                                enabled: true,
+                                config: { ...prevCfg, enabled: true },
+                              },
+                            },
+                          })
+                            .then(() => toast(`Enabled ${selectedInactive.displayName}`))
+                            .catch((err) => toast(err instanceof Error ? err.message : `Couldn't enable ${selectedInactive.displayName}`))
+                            .finally(() => setEnablingId(null));
+                        }}
+                      >
+                        {enablingId === selectedInactive.instanceId ? "Enabling…" : `Enable ${selectedInactive.displayName}`}
+                      </Pill>
+                      <Pill
+                        variant="soft"
+                        onClick={() => {
+                          onClose();
+                          useApp.setState({ settingsPane: "models" });
+                          openDialog("settings");
+                        }}
+                      >
+                        Configure
+                      </Pill>
+                    </div>
+                    {selectedInactive.models?.length > 0 && (
+                      <div className="mt-2 w-full border-t border-line/60 pt-3 text-left">
+                        <div className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wide text-muted">Available once enabled</div>
+                        <div className="space-y-1">
+                          {selectedInactive.models.map((m) => (
+                            <div key={m.slug} className="flex items-center justify-between rounded-lg px-2 py-1 text-[12px] text-muted">
+                              <span className="truncate">{getDisplayModelName(m)}</span>
+                              <span className="ml-2 shrink-0 text-[11px] opacity-70">{m.slug}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              return null;
+            })()}
             {items.map(({ model, instanceId: itemInstId, driver: itemDriver, displayName: itemDisplayName }) => {
               const selected = itemInstId === value?.instanceId && model.slug === value?.model;
               const fav = isFavorite(itemInstId, model.slug);
-              const showIcon = activeTab === "favorites";
+              const showIcon = activeTab === "favorites" || activeTab === "all";
               return (
                 <div key={`${itemInstId}:${model.slug}`} className="model-row-item group flex items-center gap-1 w-full rounded-xl hover:bg-[var(--bg-hover)] transition-colors pr-1.5">
                   <button
@@ -369,12 +509,31 @@ function ModelSheet({ providers, value, onChange, onClose, title, note, confirmS
                 <span className="text-xs max-w-[240px]">Star any model in a provider's list to quickly find it here.</span>
               </div>
             )}
-            {query.trim() && items.length === 0 && activeTab !== "favorites" && (
+            {query.trim() && items.length === 0 && activeTab !== "favorites" && activeTab !== "all" && (
               <div className="flex flex-col items-center justify-center p-8 text-center text-muted gap-2">
                 <span className="text-sm">No models found for "{query}"</span>
+                {providers.length > 1 && (
+                  <Pill variant="soft" onClick={() => setActiveTab("all")}>Search all providers</Pill>
+                )}
               </div>
             )}
           </div>
+          {!stepSelection && (
+            <div className="shrink-0 flex items-center justify-between gap-2 border-t border-line/70 pt-2">
+              <span className="text-[11.5px] text-muted">{providers.length} active · {allProviders.length} runtimes</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  useApp.setState({ settingsPane: "models" });
+                  openDialog("settings");
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-elevated/70 px-2.5 py-1 text-[11.5px] font-medium text-fg hover:border-line-strong"
+              >
+                <Plug size={12} aria-hidden="true" /> Manage providers & keys
+              </button>
+            </div>
+          )}
 
           {/* Mobile bottom traits */}
           {hasTraits && (

@@ -152,7 +152,7 @@ export function createMachines({ appDir, t3Url, version, localDescriptor, listLi
     const local: Machine = {
       environmentId: descriptor?.environmentId ?? "local", label: descriptor?.label ?? "This machine", local: true, status: descriptor ? "online" : "unreachable",
       lastSeenAt: descriptor ? new Date(now()).toISOString() : null, t3Version: descriptor?.serverVersion ?? null, threebotVersion: version,
-      laptop: descriptor?.platform?.machine === "laptop", route: "local", paired: false, lastError: descriptor ? null : `T3 Code doesn't answer at ${t3Url}`,
+      laptop: descriptor?.platform?.machine === "laptop", route: "local", paired: false, lastError: descriptor ? null : `Pixza Engine doesn't answer at ${t3Url}`,
       alwaysOn: typeof descriptor?.alwaysOn === "boolean" ? descriptor.alwaysOn : descriptor?.platform?.machine !== "laptop",
       canHandoff: localCaps.threadImport === true,
     };
@@ -285,7 +285,7 @@ export function createMachines({ appDir, t3Url, version, localDescriptor, listLi
           ...(known?.tailscaleHost ? [`https://${known.tailscaleHost}`] : []),
         ];
     const origins = [...new Set(candidates.map(safeOrigin).filter((origin): origin is string => Boolean(origin)))];
-    if (!origins.length) throw failure("Threebot doesn't know a secure address for this machine. Enter its HTTPS address.");
+    if (!origins.length) throw failure("Pixza Bot doesn't know a secure address for this machine. Enter its HTTPS address.");
     let lastError = "The machine didn't answer.";
     for (const origin of origins) {
       const descriptor: Descriptor | null = await get(origin + "/.well-known/t3/environment", 8000);
@@ -294,7 +294,7 @@ export function createMachines({ appDir, t3Url, version, localDescriptor, listLi
         headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({
           grant_type: "urn:ietf:params:oauth:grant-type:token-exchange", subject_token: pairing,
           subject_token_type: "urn:t3:params:oauth:token-type:environment-bootstrap", requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
-          client_label: "Threebot", client_device_type: "bot",
+          client_label: "Pixza Bot", client_device_type: "bot",
         }) }).catch(() => null);
       const issued = response?.ok ? await response.json().catch(() => null) : null;
       if (typeof issued?.access_token !== "string" || !issued.access_token || /[\r\n]/.test(issued.access_token)) {
@@ -321,12 +321,12 @@ export function createMachines({ appDir, t3Url, version, localDescriptor, listLi
    */
   async function autoPair(environmentId: string) {
     if (!ID.test(environmentId)) throw failure("Invalid machine");
-    if (!pairClient) throw failure("This T3 Code doesn't support automatic pairing over peer links.", 409);
+    if (!pairClient) throw failure("This Pixza Engine doesn't support automatic pairing over peer links.", 409);
     const result = await pairClient(environmentId);
     if (result.type !== "credential") {
       const reasons: Record<string, string> = {
-        link_access: "Automatic pairing requires a Full access link in T3 Code. Pair with a manual code instead.",
-        version: "That machine's T3 Code doesn't support automatic pairing yet. Update T3 Code or pair with a manual code.",
+        link_access: "Automatic pairing requires a Full access link in Pixza Engine. Pair with a manual code instead.",
+        version: "That machine's Pixza Engine doesn't support automatic pairing yet. Update Pixza Engine or pair with a manual code.",
         refused: "That machine refused automatic pairing. Pair with a manual code instead.",
         unreachable: "That machine isn't reachable right now.",
       };

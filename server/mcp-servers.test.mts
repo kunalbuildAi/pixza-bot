@@ -116,6 +116,11 @@ test('sign-in passes T3 its own safe message and nothing else', async () => {
   const t3 = fakeT3();
   const mcp = createMcpServers({ rpc: t3.rpc, mcpTool: async () => ({}) });
   assert.deepEqual(await mcp.signIn('start', { threadId: 't1', providerThreadId: 'p1', server: 'docs' }), { authorizationUrl: 'https://auth.test/approve', signedInAt: null });
+  assert.deepEqual(await mcp.signIn('start', {
+    threadId: '39cb3135-4d2a-4ca1-b1eb-3497a664ea96',
+    providerThreadId: 'provider-thread:provider:codex:native-thread:pending%3Arun%3Athread%3A39cb3135%3Aordinal%3A1',
+    server: 'canva',
+  }), { authorizationUrl: 'https://auth.test/approve', signedInAt: null });
   await assert.rejects(mcp.signIn('complete', { threadId: 't1', providerThreadId: 'p1', server: 'docs', callbackUrl: 'http://localhost/cb?code=SECRET-CODE' }), (error: Error) => {
     assert.match(error.message, /session has ended/);
     assert.equal(error.message.includes('SECRET-CODE'), false);

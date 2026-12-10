@@ -301,7 +301,7 @@ test("Computer/Updates report metadata and retry a genuine failure", async () =>
   useApp.setState({ settingsPane: "computer", connection: "closed" }); handleRequest = async () => Response.json({ error: "Offline" }, { status: 503 }); await render();
   assert.match(document.body.textContent, /Disconnected/); assert.match(document.body.textContent, /Couldn't load computer information/); assert.doesNotMatch(document.body.textContent, /Reconnecting|undefined/);
   handleRequest = async () => Response.json({ label: "Test computer", serverVersion: "1.2.3", orchestrationProtocolVersion: 2 }); await click(button("Retry"));
-  assert.match(document.body.textContent, /Test computer/); assert.match(document.body.textContent, /T3 Code 1.2.3/);
+  assert.match(document.body.textContent, /Test computer/); assert.match(document.body.textContent, /Pixza Engine 1.2.3/);
   await click(button("Updates", document.querySelector("nav"))); assert.match(document.body.textContent, /Server 1.2.3 · protocol 2/);
 });
 
@@ -360,18 +360,18 @@ test("T3 is the final unlabeled grid tile and keeps the color palette visible", 
     throw Error(`Unexpected request ${url}`);
   };
   await render(h(AvatarDialog, { bot: saved, onClose() {} }));
-  await click(labeled("T3 avatar"));
-  assert.equal(labeled("T3 avatar").getAttribute("aria-pressed"), "true");
+  await click(labeled("Pixza avatar"));
+  assert.equal(labeled("Pixza avatar").getAttribute("aria-pressed"), "true");
   assert.ok(document.querySelector(".avatar-colors"));
-  assert.equal(labeled("T3 avatar").parentElement.lastElementChild, labeled("T3 avatar"));
-  assert.equal(labeled("T3 avatar").querySelector("text"), null);
-  assert.equal(labeled("T3 avatar").querySelectorAll(":scope > span").length, 1);
+  assert.equal(labeled("Pixza avatar").parentElement.lastElementChild, labeled("Pixza avatar"));
+  assert.equal(labeled("Pixza avatar").querySelector("text"), null);
+  assert.equal(labeled("Pixza avatar").querySelectorAll(":scope > span").length, 1);
   assert.equal(requests.length, 0);
   await click(button("Done"));
   assert.equal(saved.shape, "t3"); assert.equal(saved.color, "teal");
   await act(async () => root.unmount()); root = createRoot(host);
   await render(h(AvatarDialog, { bot: saved, onClose() {} }));
-  assert.equal(labeled("T3 avatar").getAttribute("aria-pressed"), "true");
+  assert.equal(labeled("Pixza avatar").getAttribute("aria-pressed"), "true");
   await click(labeled("cloud shape"));
   assert.ok(document.querySelector(".avatar-colors"));
   await click(labeled("blue")); await click(button("Done"));
@@ -842,7 +842,7 @@ test("a sheet in a layout Threebot can't use says so, not that the connection fa
   const original = { ...petdexSheet }; Object.assign(petdexSheet, { width: 100, height: 100 });
   t.after(() => { Object.assign(petdexSheet, original); });
   await usePet("nukey");
-  assert.match(document.body.textContent, /isn't in a layout Threebot can use/); assert.doesNotMatch(document.body.textContent, /Check your connection/);
+  assert.match(document.body.textContent, /isn't in a layout Pixza Bot can use/); assert.doesNotMatch(document.body.textContent, /Check your connection/);
 });
 
 test("an image that couldn't be read doesn't leave its error on the other tabs", async () => {

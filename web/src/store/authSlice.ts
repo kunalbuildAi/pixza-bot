@@ -15,7 +15,7 @@ import { parseAppRoute } from "../../../shared/deep-link.mts";
 import { hydrateRooms, loadRoom, loadRooms, selectRoom, showRoom } from "./roomsSlice";
 import { rememberNodes } from "../lib/nodeFailover";
 import { flushCache, flushPendingOutbox, loadArchivedThreads, resubscribeThreads, subscribeShell, syncRemoteShells } from "./threadsSlice";
-import { openBotMap, openWork } from "./uiSlice";
+import { openBotMap, openMarketplace, openWork } from "./uiSlice";
 import { MOBILE_LAYOUT_QUERY } from "../lib/layout";
 
 let booted = false;
@@ -142,6 +142,7 @@ function openRoute(bots: Bot[], historical: Bot[], { share = true, search = loca
   if (query.get("page") === "projects" || query.get("item")) { set({ page: "projects", projectItemId: /^[a-z0-9]{4,24}$/.test(query.get("item") ?? "") ? query.get("item") : null, ...closing }); opened = true; }
   else if (query.get("page") === "map") { openBotMap(); opened = true; }
   else if (query.get("page") === "work") { openWork(); opened = true; }
+  else if (query.get("page") === "marketplace") { openMarketplace(); opened = true; }
   if (routeBot) {
     const main = botMainThreadKey(routeBot);
     const thread = remote ?? route.thread;
@@ -226,11 +227,19 @@ export function signedOut(session: { accessLogin: boolean; passwordRequired: boo
   set({ auth: session.accessLogin ? "access" : session.passwordRequired ? "password" : "error" });
 }
 
-async function loadProviders() {
+export async function loadProviders() {
   const cfg = await t3.call("server.getConfig", {}).catch(() => null);
   if (cfg) {
+    const rawProviders: Provider[] = (Array.isArray(cfg.providers) ? cfg.providers : []).map((p: Provider) =>
+      typeof p?.message === "string"
+        ? { ...p, message: p.message.replace(/\bT3 Code\b/gi, "Pixza Engine").replace(/\bT3\b/g, "Pixza") }
+        : p,
+    );
     set({
-      providers: cfg.providers.filter((p: Provider) => p.enabled && p.status === "ready"),
+      providers: rawProviders.filter((p: Provider) => p.enabled && p.status === "ready"),
+      allProviders: rawProviders,
+      providerInstances: (cfg.settings?.providerInstances && typeof cfg.settings.providerInstances === "object" ? cfg.settings.providerInstances : {}) as Record<string, Record<string, unknown>>,
+      textGenerators: (cfg.settings?.textGenerators && typeof cfg.settings.textGenerators === "object" ? cfg.settings.textGenerators : {}) as Record<string, Record<string, unknown>>,
       providerModelPreferences: cfg.settings?.providerModelPreferences ?? {},
       runtimeFeatures: { shellOlderSettled: cfg.shellOlderSettled === true, threadFind: cfg.threadFind === true, threadResumeCompletionMarker: cfg.threadResumeCompletionMarker === true, sideChats: cfg.environment?.capabilities?.sideChats === true, threadForceStop: cfg.environment?.capabilities?.threadForceStop === true, voiceTranscription: cfg.environment?.capabilities?.voiceTranscription === true, freshContext: cfg.environment?.capabilities?.freshContext === true, scheduledTaskThreadModes: cfg.environment?.capabilities?.scheduledTaskThreadModes === true, linkThreadStream: cfg.environment?.capabilities?.linkThreadStream === true },
       snoozePresets: cfg.settings?.snoozePresets ?? [],
@@ -238,6 +247,12 @@ async function loadProviders() {
       threadGroups: { ...get().threadGroups, local: threadGroupsSetting(cfg.settings) },
     });
   }
+  return cfg;
+}
+
+export async function updateT3ProviderSettings(patch: Record<string, unknown>) {
+  await t3.call("server.updateSettings", { patch });
+  await loadProviders();
 }
 
 function startRuntime() {

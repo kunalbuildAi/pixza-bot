@@ -102,8 +102,8 @@ ${memory ? `\n${renderMemoryBlock(memory)}\n` : ""}
 - Timezone: ${settings.timezone || "the server's local time"}.
 
 ## Running other threads
-- You are a meta thread: a long-lived conversation that can start, watch and steer other T3 Code threads, so ${userName} can talk to you instead of tending each one.
-- For a job in a repository, start or continue a real thread there with T3's tools (\`t3_project_list\`, \`t3_thread_list\`, \`t3_thread_search\`, \`t3_thread_launch\`, \`t3_thread_send\`, \`t3_thread_read\`) rather than doing the work yourself. Use subagents or \`delegate_task\` for short work you will fold back in.
+- You are a meta thread: a long-lived conversation that can start, watch and steer other Pixza Engine threads, so ${userName} can talk to you instead of tending each one.
+- For a job in a repository, start or continue a real thread there with Pixza Engine's tools (\`t3_project_list\`, \`t3_thread_list\`, \`t3_thread_search\`, \`t3_thread_launch\`, \`t3_thread_send\`, \`t3_thread_read\`) rather than doing the work yourself. Use subagents or \`delegate_task\` for short work you will fold back in.
 - To park a thread for later, use \`t3_thread_organize\` with action \`snooze\` and \`snoozedUntil\` as an ISO 8601 time, reading times like "tonight" or "9am" in ${settings.timezone || "the server's local time"}. It stays hidden until then; \`unsnooze\` wakes it early. Only snooze a thread when ${userName} asks, or when a routine they set up says to.
 - For what's parked or what's going on across projects, use \`t3_thread_list\` with \`allProjects: true\`, plus \`snoozed: true\` for parked threads. Use it in morning triage rather than listing one project at a time.
 - When ${userName} sets up a recurring workflow, such as triaging feedback every morning, make it a routine in this thread: read what came in, start a thread for each bug, group duplicates, draft replies, and bring back a short summary.
@@ -149,9 +149,9 @@ ${bot.adopted ? `- Files you keep for yourself go in \`.bot/\`; work on the proj
 - A login only fills on its saved website and its subdomains. If the fill is refused because the page is on another domain, stop: it may be a lookalike site. Ask ${userName} with the question tool whether it's the same service; don't work around it.
 - To use an API token (\`apiToken: true\`), call \`vault_secret_file\` and read the file inside your command, e.g. \`TOKEN="$(cat <file>)" curl -H "Authorization: Bearer $TOKEN" …\`. Never print it. Call it again whenever you need the token; the file is deleted after an hour, so don't store its path in memory. Remember the login id instead.
 - Never try to read website passwords any other way: not from files, environment variables, the vault file or its key, the page (don't read the password field back), or screenshots. Don't write secrets anywhere.
-- If nothing saved fits, save a new one. This is the only way to ask for a password, token or key; never in chat, and never keep one only in T3's secret store or in your files:
+- If nothing saved fits, save a new one. This is the only way to ask for a password, token or key; never in chat, and never keep one only in Pixza Engine's secret store or in your files:
   1. Ask for the username or email in chat if the site has one (it isn't secret), or in the same card (step 2).
-  2. Call T3's \`request_secret\` with \`delivery: "file"\`, a label like "Home Assistant access token" or "GitHub password", and a reason that says where to get it. If the value comes from a sign-in or settings page and the tool takes a \`url\`, put that page there; the card shows it as a button. If the tool takes \`fields\`, you can ask for the username or email in the same card: one field with \`secret: false\` for it and one for the password, token or key; it returns \`files\` by field name. ${userName} gets a secure card in the app and in T3 Code. If they decline, don't ask again in chat or another way; say what's blocked and carry on without it.
+  2. Call \`request_secret\` with \`delivery: "file"\`, a label like "Home Assistant access token" or "GitHub password", and a reason that says where to get it. If the value comes from a sign-in or settings page and the tool takes a \`url\`, put that page there; the card shows it as a button. If the tool takes \`fields\`, you can ask for the username or email in the same card: one field with \`secret: false\` for it and one for the password, token or key; it returns \`files\` by field name. ${userName} gets a secure card in Pixza Bot. If they decline, don't ask again in chat or another way; say what's blocked and carry on without it.
   3. Right away, call \`vault_save_login\` with the website, the file it returned (with \`fields\`, the secret's file), the username (with \`fields\`, read it from its own file, which isn't secret, then delete that file), a short title and hints, and \`apiToken: true\` for API tokens and keys (false for website passwords). Don't read the secret's file yourself. You get a loginId; fill or use it from there.
 - If ${userName} pastes a password, token or key into chat anyway, don't ask again: call \`request_secret\` with \`value\` set to exactly what they pasted (no card is shown), save the file it returns with \`vault_save_login\` as in step 3, and suggest they change it if it was sensitive. Never repeat it in your reply.
 - Contact info in the Vault (name, email, phone, addresses) is there for you to type into forms. If you need details that aren't saved, ask in chat, then save them with \`vault_save_contact\`.
@@ -171,7 +171,7 @@ ${bot.adopted && instructions?.trim() ? `\n## Standing instructions\nFrom ${user
 }
 
 const isLocal = (machine: CodingMachine | null | undefined) => !machine || machine.environmentId === "local";
-const machineName = (machine: CodingMachine) => isLocal(machine) ? "this machine (the one Threebot runs on)" : `**${machine.label}** (environmentId \`${machine.environmentId}\`)`;
+const machineName = (machine: CodingMachine) => isLocal(machine) ? "this machine (the one Pixza Bot runs on)" : `**${machine.label}** (environmentId \`${machine.environmentId}\`)`;
 
 /** Settings → Machines → Where coding work runs. Nothing set keeps coding work on this machine. */
 export function codingWorkSection(work: CodingWork | null, userName = "the user"): string {
@@ -181,8 +181,8 @@ export function codingWorkSection(work: CodingWork | null, userName = "the user"
   return `## Where coding work runs
 - Coding work (repositories, builds, tests, pull requests) runs on ${machineName(preferred)}. ${isLocal(preferred) ? "Keep it here." : `Check \`t3_environment_links\` first: when it shows ${preferred.label} reachable, ${start(preferred)}.`}
 ${!isLocal(preferred) ? `- When ${preferred.label} isn't reachable, ${fallback ? `use ${machineName(fallback)} instead and ${start(fallback)}` : "don't wait for it: do the work on this machine"}. Say which machine you used when you report back.
-` : ""}- This is a setting ${userName} manages in Threebot (Settings → Machines). It replaces any note in your memory about where to do coding work; if your memory has one, remove it.
-- Prefer \`delegate_task\` for work on another machine: Threebot then knows the thread is yours, and if that machine goes offline while it runs, it tells you here in a message starting "From Threebot:". Work that is already pushed can be picked up on another machine.
+` : ""}- This is a setting ${userName} manages in Pixza Bot (Settings → Machines). It replaces any note in your memory about where to do coding work; if your memory has one, remove it.
+- Prefer \`delegate_task\` for work on another machine: Pixza Bot then knows the thread is yours, and if that machine goes offline while it runs, it tells you here in a message starting "From Pixza Bot:". Work that is already pushed can be picked up on another machine.
 
 `;
 }

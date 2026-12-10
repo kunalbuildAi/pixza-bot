@@ -16,6 +16,8 @@ export {
   resetBootForTest,
   announce,
   forgetDeviceCopy,
+  loadProviders,
+  updateT3ProviderSettings,
   loadVault,
   loadMachines,
   machineOf,
@@ -149,6 +151,7 @@ export {
   openProjects,
   openBotMap,
   openWork,
+  openMarketplace,
   openDialog,
   toast,
 } from "./store/uiSlice";

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pixza Bot Browser Companion</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div>
+        <h1>Pixza Bot</h1>
+        <span id="statusBadge" class="badge">Disconnected</span>
+      </div>
+      <button id="togglePairBtn" class="ghost">Pair</button>
+    </header>
+
+    <section id="pairSection" class="card hidden">
+      <label>
+        <span>Gateway URL</span>
+        <input id="gatewayUrl" type="url" placeholder="http://127.0.0.1:3780" />
+      </label>
+      <label>
+        <span>Pairing Token (Settings → Computer)</span>
+        <input id="token" type="password" placeholder="tb_ext_..." />
+      </label>
+      <button id="savePairBtn" class="primary">Connect</button>
+    </section>
+
+    <section id="approvalsSection" class="stack hidden"></section>
+
+    <section class="card">
+      <div class="row">
+        <strong>Active tab</strong>
+        <label class="inline-check">
+          <input id="includeTab" type="checkbox" checked />
+          <span>Attach tab</span>
+        </label>
+      </div>
+      <div id="tabTitle" class="muted truncate">No active tab</div>
+      <div id="tabUrl" class="muted small truncate"></div>
+    </section>
+
+    <section class="card">
+      <label>
+        <span>Bot</span>
+        <select id="botSelect"></select>
+      </label>
+      <textarea id="promptInput" rows="4" placeholder="Ask this Bot to work on the active page..."></textarea>
+      <div class="row">
+        <span id="sendStatus" class="muted small"></span>
+        <button id="sendBtn" class="primary">Send to Bot</button>
+      </div>
+    </section>
+
+    <script src="sidepanel.js" type="module"></script>
+  </body>
+</html>

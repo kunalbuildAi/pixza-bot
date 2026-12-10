@@ -1,7 +1,10 @@
 import { createContext, memo, useCallback, useContext, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ComponentPropsWithoutRef } from "react";
 import clsx from "clsx";
 import { defaultUrlTransform, type ExtraProps } from "react-markdown";
-import { ArrowDown, AudioLines, ChevronDown, ChevronLeft, Globe, Monitor, PanelRight } from "lucide-react";
+import { ArrowDown, AudioLines, CalendarClock, ChevronDown, ChevronLeft, Cpu, FolderSearch, Globe, Monitor, PanelRight, Sparkles, Store } from "lucide-react";
+import { BrowserWorkspacePanel } from "./ComputerOverlay";
+import { botRole } from "../lib/botRoles";
+import { openMarketplace } from "../store";
 import { Avatar } from "./Avatar";
 import { botTextColor, bubbleColors } from "../lib/character";
 import { BotMention, BotEvent, MENTION_FOCUS } from "./BotMention";
@@ -154,6 +157,8 @@ export function Chat({ bot, threadId = botMainThreadKey(bot), onBack, embedded =
   const [openFile, setOpenFile] = useState<{ path: string; itemId?: string } | null>(null);
   const openWorkspaceFile = useCallback((path: string, options?: { itemId?: string }) => setOpenFile({ path, itemId: options?.itemId }), []);
   const [voiceChat, setVoiceChat] = useState(false);
+  const [browserDock, setBrowserDock] = useState(false);
+  useEffect(() => { setBrowserDock(false); }, [bot.slug, embedded]);
   const voiceCalls = useApp((s) => (threadId ? s.threadMeta?.[threadId]?.voiceCalls : undefined));
   useEffect(() => {
     setVoiceChat(false);
@@ -176,6 +181,13 @@ export function Chat({ bot, threadId = botMainThreadKey(bot), onBack, embedded =
     const model = provider?.models.find((m) => m.slug === selection.model);
     return model ? getTriggerDisplayModelName(model, provider?.driver) : selection.model;
   }), [runs, providers]);
+  const activeSelection = bot.model ?? shell?.modelSelection ?? null;
+  const activeModelLabel = useMemo(() => {
+    if (!activeSelection?.model) return null;
+    const provider = providers.find((p) => p.instanceId === activeSelection.instanceId);
+    const model = provider?.models.find((m) => m.slug === activeSelection.model);
+    return model ? getTriggerDisplayModelName(model, provider?.driver) : activeSelection.model;
+  }, [activeSelection?.instanceId, activeSelection?.model, providers]);
   // Titles of the local threads that sent reports here; a string, so other threads' updates don't rebuild the chat.
   const senderIds = useMemo(() => [...new Set(items.flatMap((i) => i.type === "user_message" && typeof i.senderThreadId === "string" ? [i.senderThreadId] : []))], [items]);
   const senderTitles = useApp((s) => JSON.stringify(senderIds.map((id) => s.threads[id]?.title ?? null)));
@@ -197,9 +209,9 @@ export function Chat({ bot, threadId = botMainThreadKey(bot), onBack, embedded =
   }, [items, bot, botsByThread, threadTitle, tasks, data?.requests, vaultSites, voiceCalls, switches, routineReports, calendar, threadId]);
   const activeRun = runs.filter(run => isActiveRun(run) && run.status !== "queued").sort((a, b) => b.ordinal - a.ordinal)[0];
   // A stale paint is history: it cannot say a run is going on right now.
-  const working = Boolean(activeRun) && !shell?.pendingRuntimeRequest && data?.stale !== true;
+  const working = (Boolean(activeRun) || shell?.activityRunStatus === "running" || Boolean(shell?.activeRunId)) && !shell?.pendingRuntimeRequest && data?.stale !== true;
   // A string, so the working line re-renders only when what it can say changes.
-  const phrases = !working ? "" : activeRun?.status === "preparing" ? "Getting ready…" : workingPhrases(items, activeRun?.id ?? null).join("\n");
+  const phrases = !working ? "" : activeRun?.status === "preparing" ? "Getting ready…" : workingPhrases(items, activeRun?.id ?? shell?.activeRunId ?? null).join("\n");
   const status = isChild && threadId ? conversationStatus(threadId) : botStatus(bot);
   // A page that is not live says so where the Bot's status goes. "Offline" is only claimed when the
   // browser says so or a live socket went away; otherwise the rows are simply a saved copy.
@@ -307,30 +319,76 @@ export function Chat({ bot, threadId = botMainThreadKey(bot), onBack, embedded =
     return { replyId: replies.at(-1)?.id ?? null, replyText: replies.map((e) => e.text).join("\n\n"), working, waiting: !!shell?.pendingRuntimeRequest };
   }, [entries, working, shell?.pendingRuntimeRequest]);
 
+  const fillPrompt = useCallback((promptText: string) => {
+    chatDraft(bot, threadId).setText(promptText);
+    const ta = document.querySelector<HTMLTextAreaElement>(".chat-composer textarea");
+    ta?.focus({ preventScroll: true });
+  }, [bot, threadId]);
+
+  const toggleBrowser = useCallback(() => {
+    if (onBack || embedded) {
+      openDialog({ kind: "computer", slug: bot.slug });
+      return;
+    }
+    setBrowserDock((v) => !v);
+  }, [onBack, embedded, bot.slug]);
+
   return (
     <section className="chat-view relative flex h-full min-w-0 flex-1 flex-col bg-chat">
-      <div className="contents" inert={!!exchangeBot}>
+      <div className="flex min-h-0 flex-1 flex-row" inert={!!exchangeBot}>
+      <div className="relative flex min-w-0 flex-1 flex-col">
       <span className="sr-only" role="status">{jumpStatus}</span>
-      {!embedded && <header className="chat-header pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[52px] items-center justify-center bg-gradient-to-b from-[var(--bg-chat)] from-50% to-transparent px-3">
-        {(onBack || isChild) && (
-          <IconButton onClick={isChild ? () => selectThread(bot, shell?.lineage.parentThreadId ?? bot.mainThreadId ?? threadId) : onBack} className="chat-back pointer-events-auto absolute left-2" aria-label={isChild ? "Back to parent thread" : "Back"}>
-            <ChevronLeft size={24} />
-          </IconButton>
-        )}
-        <button onClick={() => setDetailsOpen(!detailsOpen)} onPointerEnter={preloadDetails} onFocus={preloadDetails} className={clsx("chat-title pointer-events-auto flex h-8 items-center gap-2 rounded-full border border-line bg-chat/80 pr-3.5 pl-1.5 backdrop-blur hover:bg-hover", hasDevServers ? "max-w-[35%] max-sm:max-w-[55%]" : "max-w-[55%]")} title="View conversation details">
-          <ActivityAvatar threadId={threadId} status={status} shape={identity.shape} color={identity.color} picture={identity.avatarImage} petdex={identity.avatarPetdex} size={onBack ? 26 : 24} />
-          <span className="chat-title-text min-w-0"><span className="chat-title-name flex min-w-0 items-center gap-1.5 text-[13.5px]"><span className="truncate">{identity.name}</span>{threadId && threadTarget(threadId).environmentId && <MachineBadge environmentId={threadTarget(threadId).environmentId!} />}</span>{statusText && <span className="chat-status block truncate text-[11px] text-muted">{statusText}</span>}</span>
-        </button>
-        <div className="pointer-events-auto absolute right-3 flex items-center gap-1">
-          <DevServerPill bot={bot} />
-          <IconButton className="chat-computer" title="Open computer" onClick={() => openDialog({ kind: "computer", slug: bot.slug })}>
-            <Monitor size={16} />
-          </IconButton>
-          {!detailsOpen && (
-            <IconButton title="Show details" onPointerEnter={preloadDetails} onFocus={preloadDetails} onClick={() => setDetailsOpen(true)}>
-              <PanelRight size={16} />
+      {!embedded && <header className="chat-header z-10 flex h-[54px] shrink-0 items-center justify-between gap-2 border-b border-line bg-chat/90 px-3 backdrop-blur-md">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          {(onBack || isChild) && (
+            <IconButton onClick={isChild ? () => selectThread(bot, shell?.lineage.parentThreadId ?? bot.mainThreadId ?? threadId) : onBack} className="chat-back shrink-0" aria-label={isChild ? "Back to parent thread" : "Back"}>
+              <ChevronLeft size={22} />
             </IconButton>
           )}
+          <button onClick={() => setDetailsOpen(!detailsOpen)} onPointerEnter={preloadDetails} onFocus={preloadDetails} className={clsx("chat-title flex h-9 min-w-0 items-center gap-2.5 rounded-xl px-2 py-1 hover:bg-hover", hasDevServers ? "max-w-[280px] sm:max-w-[340px]" : "max-w-[340px]")} title="View conversation details">
+            <ActivityAvatar threadId={threadId} status={status} shape={identity.shape} color={identity.color} picture={identity.avatarImage} petdex={identity.avatarPetdex} size={onBack ? 28 : 26} />
+            <span className="chat-title-text min-w-0"><span className="chat-title-name flex min-w-0 items-center gap-1.5 text-[13.5px] font-semibold"><span className="truncate">{identity.name}</span>{threadId && threadTarget(threadId).environmentId && <MachineBadge environmentId={threadTarget(threadId).environmentId!} />}</span>{statusText && <span className="chat-status block truncate text-[11px] text-muted">{statusText}</span>}</span>
+          </button>
+          {activeModelLabel && (
+            <button
+              type="button"
+              onClick={() => { useApp.setState({ detailsTab: "details" }); setDetailsOpen(true); }}
+              onPointerEnter={preloadDetails}
+              title={`Active model: ${activeModelLabel}`}
+              className="hidden max-w-[200px] items-center gap-1.5 rounded-full border border-line bg-elevated/70 px-2.5 py-1 text-[11.5px] text-muted transition-colors hover:border-line-strong hover:text-fg md:inline-flex"
+            >
+              <Cpu size={12} className="shrink-0 opacity-80" aria-hidden="true" />
+              <span className="truncate">{activeModelLabel}</span>
+            </button>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <DevServerPill bot={bot} />
+          <button
+            type="button"
+            className={clsx(
+              "chat-computer flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors",
+              browserDock && !onBack
+                ? "border-line-strong bg-active text-fg"
+                : "border-line bg-elevated/70 text-muted hover:border-line-strong hover:text-fg",
+            )}
+            title="Open computer"
+            aria-label="Open computer"
+            onClick={toggleBrowser}
+          >
+            <Monitor size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">{browserDock && !onBack ? "Browser Open" : "Browser"}</span>
+          </button>
+          <IconButton
+            title={detailsOpen ? "Hide details" : "Show details"}
+            aria-label={detailsOpen ? "Hide details" : "Show details"}
+            onPointerEnter={preloadDetails}
+            onFocus={preloadDetails}
+            onClick={() => setDetailsOpen(!detailsOpen)}
+            className={detailsOpen ? "bg-active text-fg" : undefined}
+          >
+            <PanelRight size={16} />
+          </IconButton>
         </div>
       </header>}
 
@@ -344,10 +402,16 @@ export function Chat({ bot, threadId = botMainThreadKey(bot), onBack, embedded =
         className="chat-scroller scroll-thin min-h-0 flex-1 overflow-y-auto"
       >
         <WorkspaceFileContext value={workspace}>
-        <div className={clsx("chat-messages mx-auto flex w-full max-w-[960px] flex-col px-4 pb-4", embedded ? "pt-3" : "pt-16")}>
+        <div className={clsx("chat-messages mx-auto flex w-full max-w-[960px] flex-col px-4 pb-4", embedded ? "pt-3" : "pt-5")}>
           <ChatBanners bot={bot} threadId={threadId} data={data} isChild={isChild} offline={offline} />
           {greeting && !embedded && (
-            <BotBubble text={`Hey${settings?.userName ? ` ${settings.userName}` : ""}, good to meet you. What do you want me around for? Anything concrete, or more of a general sidekick?`} />
+            <AgentLaunchpad
+              bot={bot}
+              userName={settings?.userName}
+              activeModelLabel={activeModelLabel}
+              onPrompt={fillPrompt}
+              onOpenBrowser={() => setBrowserDock(true)}
+            />
           )}
           {hasEarlier && <button ref={earlierButton} className="mx-auto my-3 rounded-full bg-card px-4 py-2 text-[13px] text-muted hover:bg-hover disabled:opacity-60" disabled={olderLoading} onClick={showEarlier}>{olderLoading ? "Loading…" : "Load earlier messages"}</button>}
           {openDay?.kind === "date" && <DateSep at={openDay.at} />}
@@ -381,7 +445,7 @@ export function Chat({ bot, threadId = botMainThreadKey(bot), onBack, embedded =
 
       {threadId && !embedded && <SideChatPill parentThreadId={threadId} />}
       {voiceChat && threadId && <VoiceDock bot={identity === bot ? bot : { ...bot, ...identity }} threadId={threadId} observation={voiceObservation} onEnd={() => setVoiceChat(false)} onFail={() => { toast(NEEDS_CONNECTION); setVoiceChat(false); }} />}
-      {archived ? <div className="shrink-0 px-5 py-5 text-center text-[13px] text-muted">Archived Bot · This conversation is read-only.</div> : <ChatComposer key={threadId ?? bot.slug} bot={bot} threadId={threadId} citeTo={citeTo} working={working} embedded={embedded} offline={offline} inVoiceChat={voiceChat} onVoiceChat={async () => {
+      {archived ? <div className="shrink-0 px-5 py-5 text-center text-[13px] text-muted">Archived Bot · This conversation is read-only.</div> : <ChatComposer key={threadId ?? bot.slug} bot={bot} threadId={threadId} citeTo={citeTo} working={working} embedded={embedded} offline={offline} inVoiceChat={voiceChat} browserOpen={browserDock} onToggleBrowser={toggleBrowser} onVoiceChat={async () => {
         if (!threadId || !voiceChatSupported()) return;
         // Fetch the dock while the microphone prompt is up.
         void loadVoiceDock().catch(() => {});
@@ -390,9 +454,110 @@ export function Chat({ bot, threadId = botMainThreadKey(bot), onBack, embedded =
       }} />}
       {openFile && <FileViewer bot={bot} threadId={threadId} path={openFile.path} itemId={openFile.itemId} onOpenFile={openWorkspaceFile} onClose={() => setOpenFile(null)} onAsk={archived ? undefined : askAboutFile} />}
       </div>
+      {browserDock && !embedded && !archived && !onBack && threadId && (
+        <div className="hidden h-full w-[46%] min-w-[360px] max-w-[660px] shrink-0 md:block">
+          <BrowserWorkspacePanel
+            bot={bot}
+            threadId={threadId}
+            mode="dock"
+            onClose={() => setBrowserDock(false)}
+            onExpand={() => { setBrowserDock(false); openDialog({ kind: "computer", slug: bot.slug }); }}
+          />
+        </div>
+      )}
+      </div>
       {exchangeBot && !embedded && <BotExchange bot={bot} other={exchangeBot} loading={<section className="bot-exchange absolute inset-0 z-30 bg-chat" aria-busy="true" aria-label={`Bot exchange between ${bot.name} and ${exchangeBot.name}`} />} onFail={() => { toast(NEEDS_CONNECTION); openExchange(null); }} />}
       {!embedded && threadId && sideChat?.parentThreadId === threadId && <SideChatSheet bot={bot} parentThreadId={threadId} threadId={sideChat.threadId}><Chat key={sideChat.threadId} bot={bot} threadId={sideChat.threadId} embedded /></SideChatSheet>}
     </section>
+  );
+}
+
+function AgentLaunchpad({
+  bot,
+  userName,
+  activeModelLabel,
+  onPrompt,
+  onOpenBrowser,
+}: {
+  bot: Bot;
+  userName?: string | null;
+  activeModelLabel: string | null;
+  onPrompt: (text: string) => void;
+  onOpenBrowser: () => void;
+}) {
+  const role = botRole(bot);
+  const cards = [
+    {
+      icon: Globe,
+      title: "Browse & Automate",
+      desc: "Open the live Browser Workspace or ask me to inspect pages, fill forms, and test apps.",
+      onClick: () => {
+        onOpenBrowser();
+        onPrompt("Open a browser tab and help me research or automate a task.");
+      },
+    },
+    {
+      icon: FolderSearch,
+      title: "Files & Workspace",
+      desc: "Inspect workspace files, search memory, generate code or documents, and run tasks.",
+      onClick: () => onPrompt("Inspect this workspace and summarize what we can build or automate."),
+    },
+    {
+      icon: Store,
+      title: "Connect Apps & Skills",
+      desc: "Add GitHub, Notion, Linear, Canva, Figma, or custom MCP servers & reusable skills.",
+      onClick: openMarketplace,
+    },
+    {
+      icon: CalendarClock,
+      title: "Schedule a Routine",
+      desc: "Set recurring checks, inbox triage, or daily digests that run automatically.",
+      onClick: () => {
+        useApp.setState({ detailsTab: "details" });
+        setDetailsOpen(true);
+      },
+    },
+  ];
+  return (
+    <div className="workspace-launchpad fade-up mx-auto my-auto flex w-full max-w-[740px] flex-col items-center px-2 py-8 text-center sm:py-12">
+      <div className="workspace-hero-avatar mb-4 grid place-items-center rounded-full border border-line bg-elevated/80 p-2 shadow-[var(--shadow-pop)]">
+        <Avatar shape={bot.shape} color={bot.color} picture={bot.avatarImage} petdex={bot.avatarPetdex} size={56} role={role} />
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <h1 className="text-[22px] font-semibold tracking-tight text-fg sm:text-[26px]">{bot.name}</h1>
+        {role && <span className="rounded-full border border-line bg-card px-2.5 py-0.5 text-[11px] font-medium text-muted">{role}</span>}
+        {activeModelLabel && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-line bg-elevated px-2.5 py-0.5 text-[11px] text-muted">
+            <Sparkles size={11} aria-hidden="true" />
+            {activeModelLabel}
+          </span>
+        )}
+      </div>
+      <p className="mt-2 max-w-[52ch] text-[14px] leading-6 text-muted">
+        {bot.label || `Hey${userName ? ` ${userName}` : ""} — ready to work in this workspace, browse live sites, or run routines.`}
+      </p>
+      <div className="mt-7 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
+        {cards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <button
+              key={card.title}
+              type="button"
+              onClick={card.onClick}
+              className="workspace-quick-card group flex items-start gap-3 rounded-2xl border border-line bg-card/75 p-3.5 transition-all hover:border-line-strong hover:bg-elevated"
+            >
+              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl border border-line bg-elevated text-muted transition-colors group-hover:text-fg">
+                <Icon size={16} aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[13.5px] font-medium text-fg">{card.title}</span>
+                <span className="mt-0.5 block text-[12px] leading-[17px] text-muted">{card.desc}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -464,9 +629,10 @@ const WorkingLine = memo(function WorkingLine({ threadId, shape, color, picture,
   }, []);
   const list = phrases ? phrases.split("\n") : [];
   return (
-    <div className="fade-up flex items-center gap-2 py-2 pl-1 text-[13px]">
+    <div role="status" aria-live="polite" className="fade-up mt-2 inline-flex w-fit items-center gap-2.5 rounded-2xl border border-line/70 bg-card/75 px-3.5 py-2 text-[13px] text-fg shadow-xs">
       <ActivityAvatar threadId={threadId} status="working" shape={shape} color={color} picture={picture} petdex={petdex} size={20} />
-      <span className="shimmer-text">{list.length ? list[tick % list.length] : ""}</span>
+      <span className="working-dots" data-working="true" aria-hidden="true"><i /><i /><i /></span>
+      <span className="shimmer-text font-medium">{list.length ? list[tick % list.length] : "Thinking it through"}</span>
     </div>
   );
 });
@@ -629,7 +795,7 @@ function MessageLink({ href, children }: { href?: string; children?: React.React
       const key = threadKey({ environmentId: reference.environmentId, threadId: reference.threadId });
       return <a className="md-link inline-flex items-baseline gap-1" href={`?environment=${encodeURIComponent(reference.environmentId)}&thread=${encodeURIComponent(reference.threadId)}`} onClick={(e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey) { e.preventDefault(); selectThread(host, key); } }}>{typeof children === "string" && children.startsWith("t3-thread:") ? "Open thread" : children}<MachineBadge environmentId={reference.environmentId} className="self-center" /></a>;
     }
-    return <a className="md-link" href={reference.environmentId ? threadLink({ kind: "remote", ...reference, environmentId: reference.environmentId, label: "T3 Code" }) : undefined} target="_blank" rel="noreferrer">{typeof children === "string" && children.startsWith("t3-thread:") ? "Open thread" : children}</a>;
+    return <a className="md-link" href={reference.environmentId ? threadLink({ kind: "remote", ...reference, environmentId: reference.environmentId, label: "Pixza Engine" }) : undefined} target="_blank" rel="noreferrer">{typeof children === "string" && children.startsWith("t3-thread:") ? "Open thread" : children}</a>;
   }
   if (href?.startsWith("bot:")) return <>{children}</>;
   const boardItem = href && projectsOn ? parseItemLink(href) : null;

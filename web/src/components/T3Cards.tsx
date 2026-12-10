@@ -35,7 +35,7 @@ export function RequestCard({ entry, threadId }: CardProps) {
 const here = (item: TurnItem, threadId: string) => askedHere(item, threadTarget(threadId).threadId);
 
 /** "Open in T3 Code" for what only T3 Code's own UI can do. */
-function OpenInT3({ threadId, children = "Open in T3 Code", className }: { threadId: string; children?: React.ReactNode; className?: string }) {
+function OpenInT3({ threadId, children = "Open in Pixza Engine", className }: { threadId: string; children?: React.ReactNode; className?: string }) {
   const href = useApp(() => t3ThreadHref(threadId));
   if (!href) return null;
   return <a href={href} target="_blank" rel="noopener noreferrer" className={clsx("inline-flex min-h-8 items-center gap-1 text-[12.5px] text-muted underline hover:text-fg", className)}>
@@ -141,7 +141,7 @@ function PendingLinkRequest({ item, threadId, title }: { item: TurnItem; threadI
               </label>
               <label className="flex min-w-0 flex-col gap-1 text-[12.5px] text-muted">Pairing code from that machine
                 <input ref={code} type="password" autoComplete="off" spellCheck={false} disabled={response.disabled} onChange={(event) => setHasCode(event.target.value.trim().length > 0)}
-                  placeholder="Run t3 pair there, or open its Connections settings" className="h-9 min-w-0 rounded-[10px] bg-card px-2.5 text-[13.5px] text-fg outline-none placeholder:text-faint" />
+                  placeholder="Enter a pairing code from that machine" className="h-9 min-w-0 rounded-[10px] bg-card px-2.5 text-[13.5px] text-fg outline-none placeholder:text-faint" />
               </label>
               {existing.length > 0 && <button type="button" onClick={() => { setManual(false); setHasCode(false); }} className="self-start text-[12.5px] text-muted underline hover:text-fg">Use a machine already linked</button>}
             </form>
@@ -152,7 +152,7 @@ function PendingLinkRequest({ item, threadId, title }: { item: TurnItem; threadI
           {newLink
             ? <Pill type="submit" form={formId} disabled={response.disabled || (links === null && !fixedUrl) || !address.trim() || !hasCode}>Link</Pill>
             : <Pill onClick={() => picked && void send({ type: "use-existing", environmentId: picked.environmentId })} disabled={response.disabled || !picked}>{picked ? `Use ${picked.label}` : "Choose a machine"}</Pill>}
-          <OpenInT3 threadId={threadId} className="px-1.5">Link in T3 Code</OpenInT3>
+          <OpenInT3 threadId={threadId} className="px-1.5">Link in Pixza Engine</OpenInT3>
           <Pill variant="ghost" className="ml-auto" disabled={response.disabled} onClick={() => void send({ type: "decline" })}>Decline</Pill>
         </div>
         {!error && <ResponseFeedback pending state={response.state} />}
@@ -230,7 +230,7 @@ function PendingHandoffRequest({ item, threadId }: { item: TurnItem; threadId: s
               </select>
             </label>
           )}
-          {options !== null && list.length === 0 && <p className="text-[12.5px] text-muted">{loadError ? "Couldn't ask which machines can take it." : "Link a machine first."} T3 Code can link one and move the thread in one step.</p>}
+          {options !== null && list.length === 0 && <p className="text-[12.5px] text-muted">{loadError ? "Couldn't ask which machines can take it." : "Link a machine first."} Pixza Engine can link one and move the thread in one step.</p>}
         </div>
         {error && <p role="alert" className="px-2.5 pt-2 text-[12.5px] text-danger">{error}</p>}
         <div className="flex flex-wrap items-center gap-2 px-1.5 pt-2 pb-1">
@@ -293,7 +293,7 @@ function PendingFeedbackRequest({ item, threadId }: { item: TurnItem; threadId: 
                 </details>
               )}
             </>
-          ) : <p className="text-[13px] text-muted">This report can't be shown here. Review it in T3 Code.</p>}
+          ) : <p className="text-[13px] text-muted">This report can't be shown here. Review it in Pixza Engine.</p>}
         </div>
         {error && <p role="alert" className="px-2.5 pt-2 text-[12.5px] text-danger">{error}</p>}
         <div className="flex flex-wrap items-center gap-2 px-1.5 pt-2 pb-1">
@@ -324,7 +324,7 @@ function UnknownRequestCard({ entry, threadId }: CardProps) {
         <CardHeader icon={<CircleHelp size={14} />} title={title} status={STATUS_WAITING} />
         <div className="rounded-[13px] bg-card-inner px-3.5 py-3 text-[13px] [overflow-wrap:anywhere]">
           {detail && <p className="mb-1.5 text-[13.5px]">{detail}</p>}
-          <p className="text-muted">This kind of request needs T3 Code to answer. Update Threebot, or answer it in T3 Code.</p>
+          <p className="text-muted">This kind of request needs Pixza Engine to answer. Update Pixza Bot, or answer it in Pixza Engine.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 px-1.5 pt-2 pb-1"><OpenInT3 threadId={threadId} className="px-1.5" /></div>
       </div>
@@ -354,14 +354,14 @@ export function TimelineLine({ entry, bot, threadId }: { entry: Extract<Entry, {
         <span className="shrink-0 opacity-80" aria-hidden="true">{TIMELINE_ICON[entry.icon]}</span>
         <span className="min-w-0 [overflow-wrap:anywhere]">{entry.text}</span>
         {entry.strong && <span className="min-w-0 text-fg [overflow-wrap:anywhere]">· {entry.strong}</span>}
-        {entry.detail && !long && <span className="min-w-0 [overflow-wrap:anywhere]">· {entry.detail}{entry.truncated && " (shortened; the full text is in T3 Code)"}</span>}
+        {entry.detail && !long && <span className="min-w-0 [overflow-wrap:anywhere]">· {entry.detail}{entry.truncated && " (shortened; the full text is in Pixza Engine)"}</span>}
         {long && <button type="button" aria-expanded={open} aria-controls={detailId} onClick={() => setOpen((value) => !value)} className="underline hover:text-fg">{open ? "Hide details" : "Details"}</button>}
         {entry.open && target && <a className="md-link shrink-0" href={`?bot=${encodeURIComponent(botReferenceKey(bot))}&thread=${encodeURIComponent(entry.open.threadId)}${threadTarget(threadId).environmentId ? `&environment=${encodeURIComponent(threadTarget(threadId).environmentId!)}` : ""}`} onClick={(event) => {
           if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); selectThread(bot, target); }
         }}>{entry.open.label}</a>}
       </div>
       {long && open && <div id={detailId} className="mt-1.5 w-full max-w-[560px] min-w-0 rounded-[14px] bg-card px-3.5 py-2.5 text-left text-[12.5px] whitespace-pre-wrap text-fg [overflow-wrap:anywhere]">
-        {entry.detail}{entry.truncated && <span className="mt-1 block text-muted">Shortened. The full text is in T3 Code.</span>}
+        {entry.detail}{entry.truncated && <span className="mt-1 block text-muted">Shortened. The full text is in Pixza Engine.</span>}
       </div>}
     </div>
   );
@@ -378,7 +378,7 @@ export function UnknownItemLine({ entry, threadId }: { entry: Extract<Entry, { k
       <CircleHelp size={12} aria-hidden="true" className="shrink-0 opacity-80" />
       <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
       {STATUS_WORD[item.status] && <span>· {STATUS_WORD[item.status]}</span>}
-      <OpenInT3 threadId={threadId} className="min-h-0">Details in T3 Code</OpenInT3>
+      <OpenInT3 threadId={threadId} className="min-h-0">Details in Pixza Engine</OpenInT3>
     </div>
   );
 }

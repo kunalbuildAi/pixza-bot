@@ -441,7 +441,7 @@ export function queuedSender(
     const named = message.senderThreadId ? names.thread(message.senderThreadId) : undefined;
     return { kind: "agent", label: named ?? prefix?.[1] ?? "Another thread", text: prefix ? message.text.slice(prefix[0].length) : message.text };
   }
-  return message.createdBy === "agent" ? { kind: "server", label: "T3 Code", text: message.text } : null;
+  return message.createdBy === "agent" ? { kind: "server", label: "Pixza Engine", text: message.text } : null;
 }
 export const activeWork = (state: WorkState) =>
   state.runs.findLast((run) =>

@@ -75,7 +75,7 @@ export function AvatarPicker({ shape, color, onChange, disabled = false, shared 
     <legend className="sr-only">Choose an avatar</legend>
     {labels && <p className="avatar-section-title" aria-hidden="true">Shape</p>}
     <div className="avatar-shapes">
-      {PICKER_SHAPES.map(s => <button type="button" disabled={disabled} key={s} className="avatar-tile avatar-choice" data-shape={s} onClick={() => choose(s)} aria-label={s === "t3" ? "T3 avatar" : `${s} shape`} aria-pressed={!previewed && avatarShape(shape) === s}>
+      {PICKER_SHAPES.map(s => <button type="button" disabled={disabled} key={s} className="avatar-tile avatar-choice" data-shape={s} onClick={() => choose(s)} aria-label={s === "t3" ? "Pixza avatar" : `${s} shape`} aria-pressed={!previewed && avatarShape(shape) === s}>
         <Avatar shape={s} color={color} size={64} />
       </button>)}
     </div>
@@ -214,7 +214,7 @@ function PetdexPicker({ disabled, version, resets, setWork, onUse }: { disabled:
       bitmap = await createImageBitmap(blob);
       if (stale()) return;
       let rows: number;
-      try { rows = petdexRows(bitmap.width, bitmap.height); } catch { setError("That pet's sheet isn't in a layout Threebot can use."); return; }
+      try { rows = petdexRows(bitmap.width, bitmap.height); } catch { setError("That pet's sheet isn't in a layout Pixza Bot can use."); return; }
       const frameWidth = bitmap.width / PETDEX_COLUMNS, frameHeight = bitmap.height / rows;
       const make = (width: number, height: number) => {
         const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;

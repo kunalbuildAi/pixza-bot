@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import clsx from "clsx";
-import { ArrowUp, AudioLines, Eraser, MessageCircle, Mic, X } from "lucide-react";
+import { ArrowUp, AudioLines, Cpu, Eraser, Globe, MessageCircle, Mic, Store, X } from "lucide-react";
+import { ModelPicker, modelDisplayName } from "./ModelPicker";
+import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { PendingAttachments } from "./ChatAttachments";
 import { ComposerActions, type ComposerAction } from "./ComposerActions";
 import { useVoiceSettings } from "./voiceSettings";
@@ -10,7 +12,7 @@ import { cloudTranscription, PROVIDER_LABELS, transcribeInCloud } from "../lib/c
 import { startLiveDictation, type LiveDictation } from "../lib/cloudLive";
 import { IconButton, Spinner } from "./ui";
 import { useReportLocalActivity } from "./ActivityAvatar";
-import { canStartFresh, startSideChat, toast, useApp } from "../store";
+import { canStartFresh, openDialog, openMarketplace, setBotModel, startSideChat, toast, useApp } from "../store";
 import { canStartSideChat, parseSideCommand } from "../lib/sideChats";
 import type { Bot } from "../lib/types";
 import { composerFocusBehavior, isClearCommand, listNewline, replaceText } from "../lib/chatBehavior";
@@ -24,7 +26,7 @@ import { MentionMenu } from "./MentionMenu";
 import { activeMentionQuery, mentionCaret, mentionEdit, mentionSuggestions, type MentionBot } from "../lib/mentionMenu";
 import "../mobile-chat.css";
 
-export function ChatComposer({ bot, threadId, citeTo, working, embedded, offline, inVoiceChat, onVoiceChat, availableBots }: { bot: Bot; threadId: string | null; citeTo?: { current: ((quote: string) => void) | null }; working: boolean; embedded: boolean; offline: boolean; inVoiceChat: boolean; onVoiceChat: () => void; availableBots?: MentionBot[] }) {
+export function ChatComposer({ bot, threadId, citeTo, working, embedded, offline, inVoiceChat, onVoiceChat, availableBots, browserOpen, onToggleBrowser }: { bot: Bot; threadId: string | null; citeTo?: { current: ((quote: string) => void) | null }; working: boolean; embedded: boolean; offline: boolean; inVoiceChat: boolean; onVoiceChat: () => void; availableBots?: MentionBot[]; browserOpen?: boolean; onToggleBrowser?: () => void }) {
   const draft = chatDraft(bot, threadId);
   const { text, attachments: atts, sending, failed, replyTo, fresh } = useSyncExternalStore(draft.subscribe, draft.getSnapshot, draft.getSnapshot);
   const { setText, addFiles, setReply, setFresh } = draft;
@@ -57,7 +59,7 @@ export function ChatComposer({ bot, threadId, citeTo, working, embedded, offline
     ...(freshOn && !fresh ? [{ key: "start-fresh", label: "Start fresh", icon: Eraser, onSelect: startFresh }] : []),
   ];
   const clearCommand = () => {
-    if (!freshOn) return toast(embedded ? "Side chats can't start fresh" : "Starting fresh needs a newer T3 Code");
+    if (!freshOn) return toast(embedded ? "Side chats can't start fresh" : "Starting fresh needs a newer Pixza Engine");
     setText("");
     startFresh();
   };
@@ -75,6 +77,11 @@ export function ChatComposer({ bot, threadId, citeTo, working, embedded, offline
   const mobile = useMobileChat();
   const focus = useMemo(() => composerFocusBehavior(mobile), [mobile]);
   // Mentions: `@` opens the list of visible Bots and picking one inserts plain text.
+  const providers = useApp((s) => s.providers ?? []);
+  const threadSelection = useApp((s) => (threadId ? s.threads[threadId]?.modelSelection : null));
+  const activeModelSelection = bot.model ?? threadSelection ?? null;
+  const activeProvider = activeModelSelection ? providers.find((p) => p.instanceId === activeModelSelection.instanceId) : undefined;
+  const activeModelText = activeModelSelection ? modelDisplayName(activeModelSelection, providers) : "Choose model";
   const allBots = useApp((s) => s.bots);
   const mentionCandidates: MentionBot[] = useMemo(() => {
     if (availableBots) return availableBots;
@@ -187,8 +194,8 @@ export function ChatComposer({ bot, threadId, citeTo, working, embedded, offline
     if (!engine) return toast("Voice input isn't available in this browser");
     if (engine === "t3") {
       const language = speechLanguage(currentLang);
-      const problem = await speechStatus().then((status) => speechProblem(status, language), () => "Couldn't reach T3 Code's transcription.");
-      if (!problem) return dictateRecorded(currentLang, (pcm) => transcribe(pcm, language), "T3 Code couldn't transcribe that.");
+      const problem = await speechStatus().then((status) => speechProblem(status, language), () => "Couldn't reach Pixza Engine's transcription.");
+      if (!problem) return dictateRecorded(currentLang, (pcm) => transcribe(pcm, language), "Pixza Engine couldn't transcribe that.");
       if (!SR) return toast(problem);
       toast(`${problem} Using the browser's voice input.`);
     }
@@ -455,6 +462,60 @@ export function ChatComposer({ bot, threadId, citeTo, working, embedded, offline
               <ArrowUp size={17} />
             </IconButton>}
           </div>
+          {!mobile && !embedded && (
+            <div className="composer-workspace-bar flex flex-wrap items-center justify-between gap-2 border-t border-line/50 px-3 py-1.5 text-[11.5px] text-muted">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <ModelPicker
+                  value={activeModelSelection}
+                  onChange={(next) => {
+                    void setBotModel(bot.slug, next).catch((err) =>
+                      toast(err instanceof Error ? err.message : "Couldn't switch model"),
+                    );
+                  }}
+                  title={`Model for ${bot.name}`}
+                  trigger={(open) => (
+                    <button
+                      type="button"
+                      onClick={open}
+                      className="inline-flex h-7 max-w-[200px] items-center gap-1.5 rounded-full border border-line/80 bg-card/70 px-2.5 text-[11.5px] font-medium text-fg/90 transition-colors hover:border-line-strong hover:bg-hover"
+                      title="Switch model"
+                    >
+                      {activeProvider ? (
+                        <ProviderInstanceIcon driver={activeProvider.driver} displayName={activeProvider.displayName} className="size-3.5 shrink-0" iconClassName="size-3.5" />
+                      ) : (
+                        <Cpu size={12} className="shrink-0 opacity-75" aria-hidden="true" />
+                      )}
+                      <span className="truncate">{activeModelText}</span>
+                    </button>
+                  )}
+                />
+                <button
+                  type="button"
+                  onClick={() => (onToggleBrowser ? onToggleBrowser() : openDialog({ kind: "computer", slug: bot.slug }))}
+                  className={clsx(
+                    "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors",
+                    browserOpen
+                      ? "border-line-strong bg-active text-fg"
+                      : "border-line/80 bg-card/70 text-muted hover:border-line-strong hover:text-fg",
+                  )}
+                  title={browserOpen ? "Hide split browser" : "Open browser workspace"}
+                >
+                  <Globe size={12} aria-hidden="true" />
+                  <span>Browser</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openMarketplace}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line/80 bg-card/70 px-2.5 text-[11.5px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+                  title="Install agents, apps & skills"
+                >
+                  <Store size={12} aria-hidden="true" />
+                  <span>Apps & Skills</span>
+                </button>
+              </div>
+              <span className="hidden text-[11px] text-faint lg:inline">Enter to send · @ mention · /side</span>
+            </div>
+          )}
         </div>
       </div>
     </div>

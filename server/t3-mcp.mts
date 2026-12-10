@@ -35,7 +35,7 @@ export function createT3Mcp({ baseUrl, token, file, fetcher = fetch, now = Date.
       headers: { "content-type": "application/json", ...(auth ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
     const text = await response.text();
     let value; try { value = JSON.parse(text); } catch { value = null; }
-    if (!response.ok) throw new T3ToolError(`T3 refused the gateway's sign-in (${route}, HTTP ${response.status})${value?.message || value?.error_description ? `: ${value.message ?? value.error_description}` : ""}`);
+    if (!response.ok) throw new T3ToolError(`Pixza Engine refused the gateway's sign-in (${route}, HTTP ${response.status})${value?.message || value?.error_description ? `: ${value.message ?? value.error_description}` : ""}`);
     return value;
   }
 
@@ -50,17 +50,17 @@ export function createT3Mcp({ baseUrl, token, file, fetcher = fetch, now = Date.
     // T3 sends a request it won't approve back to the redirect with its reason.
     if (typeof approval?.redirectTo === "string") {
       const reason = (() => { try { const back = new URL(approval.redirectTo).searchParams; return back.get("error_description") ?? back.get("error"); } catch { return null; } })();
-      throw new T3ToolError(`T3 refused the gateway's sign-in${reason ? `: ${reason}` : "."}`);
+      throw new T3ToolError(`Pixza Engine refused the gateway's sign-in${reason ? `: ${reason}` : "."}`);
     }
-    if (!approval?.csrfToken) throw new T3ToolError("The gateway's T3 token can't approve its own access to linked machines. Issue it again with `t3 auth session issue` (it needs access:write).", 403);
+    if (!approval?.csrfToken) throw new T3ToolError("The gateway's Pixza Engine token can't approve its own access to linked machines. Refresh the token or grant access:write.", 403);
     const decision = await postJson("/oauth/mcp/decision", { authorization, decision: { _tag: "browser-session", access: ACCESS, csrfToken: approval.csrfToken } }, true);
     const code = new URL(decision.redirectTo).searchParams.get("code");
-    if (!code) throw new T3ToolError("T3 didn't approve the gateway's access to linked machines.");
+    if (!code) throw new T3ToolError("Pixza Engine didn't approve the gateway's access to linked machines.");
     const response = await fetcher(base + "/oauth/mcp/token", { method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, client_id: client.client_id, code_verifier: verifier, resource: `${base}/mcp` }) });
     const issued = await response.json().catch(() => null);
-    if (!response.ok || typeof issued?.access_token !== "string") throw new T3ToolError("T3 didn't issue the gateway's access to linked machines.");
+    if (!response.ok || typeof issued?.access_token !== "string") throw new T3ToolError("Pixza Engine didn't issue the gateway's access to linked machines.");
     const next = { accessToken: issued.access_token, expiresAt: now() + Math.max(60, Number(issued.expires_in) || 3600) * 1000 };
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, JSON.stringify(next) + "\n", { mode: 0o600 });
@@ -95,7 +95,7 @@ export function createT3Mcp({ baseUrl, token, file, fetcher = fetch, now = Date.
   async function open() {
     const init = await rpc({ jsonrpc: "2.0", id: randomUUID(), method: "initialize", params: { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: "threebot", version: "1" } } }, 15000);
     if (init.status === 401) return false;
-    if (init.status !== 200 || !init.session) throw new T3ToolError(`T3's tool server didn't start a session (HTTP ${init.status}).`);
+    if (init.status !== 200 || !init.session) throw new T3ToolError(`Pixza Engine's tool server didn't start a session (HTTP ${init.status}).`);
     session = init.session;
     await rpc({ jsonrpc: "2.0", method: "notifications/initialized" }, 15000);
     return true;
@@ -109,15 +109,15 @@ export function createT3Mcp({ baseUrl, token, file, fetcher = fetch, now = Date.
       // 401: the credential ended; 404/400: T3 restarted and forgot the session.
       if (result.status === 401) { await current(true); continue; }
       if (result.status === 404 || (result.status === 400 && !result.value?.result)) { session = null; continue; }
-      if (result.value?.error) throw new T3ToolError(String(result.value.error.message ?? "T3 tool call failed"));
+      if (result.value?.error) throw new T3ToolError(String(result.value.error.message ?? "Pixza Engine tool call failed"));
       const content = result.value?.result?.content;
       const text = Array.isArray(content) ? content.filter((part) => part?.type === "text").map((part) => part.text).join("") : "";
       let value; try { value = JSON.parse(text); } catch { value = text; }
-      if (result.value?.result?.isError) throw new T3ToolError(typeof value === "object" && value?.message ? String(value.message) : String(text || "T3 tool call failed"));
-      if (result.status !== 200) throw new T3ToolError(`T3's tool server answered HTTP ${result.status}.`);
+      if (result.value?.result?.isError) throw new T3ToolError(typeof value === "object" && value?.message ? String(value.message) : String(text || "Pixza Engine tool call failed"));
+      if (result.status !== 200) throw new T3ToolError(`Pixza Engine's tool server answered HTTP ${result.status}.`);
       return result.value?.result?.structuredContent ?? value;
     }
-    throw new T3ToolError("T3 kept refusing the gateway's tool session.");
+    throw new T3ToolError("Pixza Engine kept refusing the gateway's tool session.");
   }
 
   return { call };

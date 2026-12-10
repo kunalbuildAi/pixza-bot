@@ -124,7 +124,7 @@ export async function syncBotMcpViaT3({
     await pool.call(environmentId, "server.updateSettings", { patch: { projectSettingsOverrides: { [projectId]: { ...current, mcpServers: servers } } } }, timeoutMs);
   } catch {
     // Never echo T3's message: it could repeat the token the request carried.
-    throw failure("T3 Code didn't save the Bot's tools.", 502);
+    throw failure("Pixza Engine didn't save the Bot's tools.", 502);
   }
   return { managedByT3: true, changed: true, fingerprint };
 }
@@ -148,7 +148,7 @@ export async function clearBotMcpViaT3({ pool, environmentId, projectId, timeout
   try {
     await pool.call(environmentId, "server.updateSettings", { patch: { projectSettingsOverrides: { [projectId]: { ...current, mcpServers: servers } } } }, timeoutMs);
   } catch {
-    throw failure("T3 Code didn't remove the Bot's tools.", 502);
+    throw failure("Pixza Engine didn't remove the Bot's tools.", 502);
   }
   return true;
 }

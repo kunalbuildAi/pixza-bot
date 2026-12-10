@@ -56,7 +56,7 @@ export async function moveThreads(keys: string[], from: ThreadGroup, to: ThreadG
     if (turnedOff(error)) set((s) => ({ threadGroups: { ...s.threadGroups, [machine]: false } }));
   }
   const stuck = undone.filter((result) => result.status === "rejected").length;
-  throw new Error(`${reason(failed[0].key, failed[0].error)}. ${stuck ? `${stuck} thread${stuck === 1 ? "" : "s"} couldn't be put back; check the group in T3 Code.` : "Nothing changed."}`);
+  throw new Error(`${reason(failed[0].key, failed[0].error)}. ${stuck ? `${stuck} thread${stuck === 1 ? "" : "s"} couldn't be put back; check the group in Pixza Engine.` : "Nothing changed."}`);
 }
 
 /** Settles each thread on its own machine. Settling isn't undone on a refusal: the error names what is left. */

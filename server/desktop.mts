@@ -25,6 +25,6 @@ export function desktopPatch(value: unknown): Desktop | null {
 
 /** The lines of a Bot's "Computer" section that say which screen it works on. */
 export function desktopLines(desktop: Desktop | null | undefined, userName: string): string {
-  if (!desktop) return "Use the T3 browser tools (`preview_open`, `preview_act`, `preview_snapshot`, …); keep one tab per task and reuse it.";
-  return `Your screen is a remote desktop that ${userName} watches and takes over in the Computer view (${desktop.url}). Do browser and app work there, not in the T3 browser. Use the T3 browser tools only to fill Vault logins, since the Vault types into that browser alone.${desktop.howTo ? `\n- How to drive the remote desktop, from ${userName}:\n\n${desktop.howTo.split("\n").map((line) => `  ${line}`).join("\n")}\n` : ` ${userName} hasn't said how to drive it yet; ask once, then keep the answer in your memory.`}`;
+  if (!desktop) return "Use the built-in browser tools (`preview_open`, `preview_act`, `preview_snapshot`, …); keep one tab per task and reuse it.";
+  return `Your screen is a remote desktop that ${userName} watches and takes over in the Computer view (${desktop.url}). Do browser and app work there, not in the built-in browser. Use the built-in browser tools only to fill Vault logins, since the Vault types into that browser alone.${desktop.howTo ? `\n- How to drive the remote desktop, from ${userName}:\n\n${desktop.howTo.split("\n").map((line) => `  ${line}`).join("\n")}\n` : ` ${userName} hasn't said how to drive it yet; ask once, then keep the answer in your memory.`}`;
 }

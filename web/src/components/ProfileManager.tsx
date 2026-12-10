@@ -24,7 +24,7 @@ function T3Connection({ connection, loading, archived }: { connection?: ProfileC
   const retryText = connection?.retryInMs ? `Retrying in ${Math.ceil(connection.retryInMs / 1000)}s` : null;
   return <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line px-3 py-2 text-xs">
     <div className="min-w-0">
-      <div className="truncate font-medium" title={connection?.label ?? undefined}>T3 Code{connection?.label ? ` · ${connection.label}` : ""}</div>
+      <div className="truncate font-medium" title={connection?.label ?? undefined}>Pixza Engine{connection?.label ? ` · ${connection.label}` : ""}</div>
       {connection && <div className="truncate text-muted" title={connection.url}>{new URL(connection.url).host}{connection.version ? ` · ${connection.version}` : ""}</div>}
     </div>
     <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted">
@@ -32,7 +32,7 @@ function T3Connection({ connection, loading, archived }: { connection?: ProfileC
         <span aria-hidden="true" className={`size-2 rounded-full ${color}`} />
         {state ? connectionLabels[state] : loading ? "Checking…" : "Status unavailable"}
       </span>
-      {unavailable && <span className="font-medium text-attention">Threebot unavailable</span>}
+      {unavailable && <span className="font-medium text-attention">Pixza Bot unavailable</span>}
     </div>
     {(diagnostic || retryText) && (
       <div role="status" className="w-full text-[11.5px] text-danger">
@@ -84,7 +84,7 @@ export function ProfileManager({ pane, setPane, directory, setDirectory, startup
   };
 
   const title = pane === "pick" ? "Choose a profile" : pane === "manage" ? "Manage profiles" :
-    pane === "add" ? "Add profile" : "edit" in pane ? "Edit profile" : "token" in pane ? "Renew T3 Code token" :
+    pane === "add" ? "Add profile" : "edit" in pane ? "Edit profile" : "token" in pane ? "Renew Pixza Engine token" :
     "delete" in pane ? "Delete profile" : "Archive profile";
   return <Modal title={title} label={title} onClose={close} onBack={!busy && title !== "Manage profiles" && title !== "Choose a profile" ? manage : undefined}
     className="w-[min(94vw,610px)]">
@@ -92,7 +92,7 @@ export function ProfileManager({ pane, setPane, directory, setDirectory, startup
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</p>}
       {pane === "manage" || pane === "pick" ? <>
         {pane === "manage" && <div className="flex items-center justify-between gap-3">
-          <p className="text-[13px] text-muted">Each profile connects its Bots and rooms to a separate T3 Code environment.</p>
+          <p className="text-[13px] text-muted">Each profile connects its Bots and rooms to a separate Pixza Engine environment.</p>
           <Pill variant="soft" className="shrink-0" disabled={checking} onClick={() => setCheckCount(count => count + 1)}>
             <RefreshCw size={13} /> {checking ? "Checking…" : "Check connections"}
           </Pill>
@@ -120,7 +120,7 @@ export function ProfileManager({ pane, setPane, directory, setDirectory, startup
                     {profile.id === directory.current
                       ? pane === "pick" && <Pill variant="soft" onClick={close}>Continue</Pill>
                       : connection?.gateway === "unavailable" ? null : <a className="rounded-lg px-2 py-1.5 hover:bg-hover" href={profileDestination(profile)}>Switch</a>}
-                    {pane === "manage" && canOpenT3 && <a className="inline-flex items-center gap-1 rounded-lg bg-pill-soft px-2 py-1.5 hover:bg-active" href={connection.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={13} /> Open T3 Code</a>}
+                    {pane === "manage" && canOpenT3 && <a className="inline-flex items-center gap-1 rounded-lg bg-pill-soft px-2 py-1.5 hover:bg-active" href={connection.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={13} /> Open Engine</a>}
                     {connection?.gateway !== "unavailable" &&
                       <a className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 hover:bg-hover" href={profileDestination(profile)} target="_blank" rel="noopener"><ArrowUpRight size={13} /> New tab</a>}
                     {pane === "manage" && profile.id !== "personal" && <Pill variant="soft" disabled={busy} onClick={() => void update(() => api.restartProfile(profile.id))}><RefreshCw size={13} /> Restart</Pill>}
@@ -169,7 +169,7 @@ export function ProfileManager({ pane, setPane, directory, setDirectory, startup
           <Pill variant="danger" disabled={busy} onClick={() => void update(() => api.deleteProfile(pane.delete.id))}>{busy ? "Deleting…" : "Delete permanently"}</Pill>
         </div>
       </> : <>
-        <p className="text-[13px] leading-5 text-muted">Archive {pane.archive.name} to remove it from the switcher and stop its Threebot gateway. Its data and T3 Code environment are kept so you can restore it later.</p>
+        <p className="text-[13px] leading-5 text-muted">Archive {pane.archive.name} to remove it from the switcher and stop its Pixza Bot gateway. Its data and Pixza Engine environment are kept so you can restore it later.</p>
         <div className="flex justify-end gap-2">
           <Pill variant="soft" onClick={manage} disabled={busy}>Cancel</Pill>
           <Pill variant="danger" disabled={busy} onClick={() => void update(() => api.editProfile(pane.archive.id, { archived: true }))}>{busy ? "Archiving…" : "Archive profile"}</Pill>
@@ -204,7 +204,7 @@ function ProfileForm({ profile, busy, onSave, onCancel, onRenew }: {
         <input className="settings-input w-full" maxLength={40} required value={form.name} onChange={event => set("name", event.target.value)} disabled={busy} />
       </label>
     </div>
-    {!profile && <p className="text-[13px] leading-5 text-muted">Each profile has its own Bots, rooms, settings and Vault, and connects to its own T3 Code environment.</p>}
+    {!profile && <p className="text-[13px] leading-5 text-muted">Each profile has its own Bots, rooms, settings and Vault, and connects to its own Pixza Engine environment.</p>}
     <fieldset disabled={busy}>
       <legend className="mb-2 text-[13px]">Profile color</legend>
       <div className="flex flex-wrap gap-2">
@@ -232,19 +232,19 @@ function ProfileForm({ profile, busy, onSave, onCancel, onRenew }: {
       </div>
     </fieldset>
     {!profile && <div className="space-y-3 rounded-lg border border-line p-3">
-      <label className="grid gap-1 text-[13px]">T3 Code URL
+      <label className="grid gap-1 text-[13px]">Pixza Engine URL
         <input className="settings-input w-full" type="url" placeholder="http://127.0.0.1:4773" required value={form.t3Url} disabled={busy} onChange={event => set("t3Url", event.target.value)} />
       </label>
-      <label className="grid gap-1 text-[13px]">T3 Code access token
+      <label className="grid gap-1 text-[13px]">Pixza Engine access token
         <input className="settings-input w-full" type="password" autoComplete="off" required value={form.token} disabled={busy} onChange={event => set("token", event.target.value)} />
       </label>
-      <label className="grid gap-1 text-[13px]">T3 secrets directory (optional)
-        <input className="settings-input w-full" type="text" placeholder="/path/to/.t3-extra/userdata/secrets/files" value={form.t3SecretsDir} disabled={busy} onChange={event => set("t3SecretsDir", event.target.value)} />
-        <span className="text-[12px] text-muted">Only needed if Bots save logins with secret cards from this T3 environment.</span>
+      <label className="grid gap-1 text-[13px]">Engine secrets directory (optional)
+        <input className="settings-input w-full" type="text" placeholder="/path/to/.pixza-extra/userdata/secrets/files" value={form.t3SecretsDir} disabled={busy} onChange={event => set("t3SecretsDir", event.target.value)} />
+        <span className="text-[12px] text-muted">Only needed if Bots save logins with secret cards from this Pixza Engine environment.</span>
       </label>
       <details className="text-[12.5px] text-muted">
-        <summary className="cursor-pointer">Set up a separate T3 environment</summary>
-        <p className="mt-2">Choose an unused port and a new data directory. Start T3 Code in one terminal:</p>
+        <summary className="cursor-pointer">Set up a separate Pixza Engine environment</summary>
+        <p className="mt-2">Choose an unused port and a new data directory. Start Pixza Engine in one terminal:</p>
         <pre className="mt-1 overflow-auto rounded-lg bg-card p-2">{'t3 serve --base-dir "$HOME/.t3-extra" --host 127.0.0.1 --port 4773 --no-browser'}</pre>
         <p className="mt-2">In a second terminal, issue the token using the same directory:</p>
         <pre className="mt-1 overflow-auto rounded-lg bg-card p-2">{'t3 auth session issue --base-dir "$HOME/.t3-extra" --ttl 365d --token-only'}</pre>
@@ -254,18 +254,18 @@ function ProfileForm({ profile, busy, onSave, onCancel, onRenew }: {
       <label className="grid gap-1 text-[13px]">Profile port
         <input className="settings-input w-full" type="number" min={1024} max={65535} placeholder="3781" value={form.port} disabled={busy} onChange={event => set("port", event.target.value)} />
       </label>
-      <label className="grid gap-1 text-[13px]">T3 Code URL
+      <label className="grid gap-1 text-[13px]">Pixza Engine URL
         <input className="settings-input w-full" type="url" placeholder="http://127.0.0.1:4773" value={form.t3Url} disabled={busy} onChange={event => set("t3Url", event.target.value)} />
       </label>
-      <label className="grid gap-1 text-[13px]">T3 secrets directory (optional)
-        <input className="settings-input w-full" type="text" placeholder="/path/to/.t3-extra/userdata/secrets/files" value={form.t3SecretsDir} disabled={busy} onChange={event => set("t3SecretsDir", event.target.value)} />
+      <label className="grid gap-1 text-[13px]">Engine secrets directory (optional)
+        <input className="settings-input w-full" type="text" placeholder="/path/to/.pixza-extra/userdata/secrets/files" value={form.t3SecretsDir} disabled={busy} onChange={event => set("t3SecretsDir", event.target.value)} />
       </label>
-      <label className="grid gap-1 text-[13px]">New T3 Code access token (needed to change the URL)
+      <label className="grid gap-1 text-[13px]">New Pixza Engine access token (needed to change the URL)
         <input className="settings-input w-full" type="password" autoComplete="off" value={form.t3Token} disabled={busy} onChange={event => set("t3Token", event.target.value)} />
       </label>
     </div>}
     <div className="flex flex-wrap justify-end gap-2">
-      {onRenew && <Pill variant="ghost" className="mr-auto" onClick={onRenew} disabled={busy}>Renew T3 Code token</Pill>}
+      {onRenew && <Pill variant="ghost" className="mr-auto" onClick={onRenew} disabled={busy}>Renew Engine token</Pill>}
       <Pill variant="soft" onClick={onCancel} disabled={busy}>Cancel</Pill>
       <Pill type="submit" disabled={busy || !form.name.trim()}>{busy ? "Saving…" : profile ? "Save" : "Add profile"}</Pill>
     </div>
@@ -275,8 +275,8 @@ function ProfileForm({ profile, busy, onSave, onCancel, onRenew }: {
 function RenewTokenForm({ profile, busy, onSave, onCancel }: { profile: UserProfile; busy: boolean; onSave: (token: string) => void; onCancel: () => void }) {
   const [token, setToken] = useState("");
   return <form className="space-y-4" onSubmit={event => { event.preventDefault(); onSave(token); }}>
-    <p className="text-[13px] leading-5 text-muted">Use a new token from the T3 Code environment already connected to {profile.name}. Saving restarts this profile’s gateway and keeps its Bots, rooms and project history.</p>
-    <label className="grid gap-1 text-[13px]">New T3 Code access token
+    <p className="text-[13px] leading-5 text-muted">Use a new token from the Pixza Engine environment already connected to {profile.name}. Saving restarts this profile’s gateway and keeps its Bots, rooms and project history.</p>
+    <label className="grid gap-1 text-[13px]">New Pixza Engine access token
       <input className="settings-input w-full" type="password" autoComplete="off" required value={token} disabled={busy}
         onChange={event => setToken(event.target.value)} />
     </label>

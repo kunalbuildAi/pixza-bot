@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Threebot",
-  "short_name": "Threebot",
-  "description": "Your Bot is a T3 thread.",
+  "name": "Pixza Bot",
+  "short_name": "Pixza Bot",
+  "description": "Personal AI agents workspace powered by Pixza Bot.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

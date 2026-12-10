@@ -20,12 +20,12 @@ export function createBotEnvironments({ pool, listBots, rooms, localEnvironmentI
   settleEnabled: () => Promise<boolean>;
 }) {
   async function firstOf<T>(tag: string, payload: object, pick: (event: any) => T | undefined, environmentId = "local"): Promise<T> {
-    const client = await withTimeout(pool.connect(environmentId), 10000, "T3 timed out");
+    const client = await withTimeout(pool.connect(environmentId), 10000, "Pixza Engine timed out");
     let stream: ReturnType<T3Client["stream"]> | undefined;
     return withTimeout(new Promise<T>((resolve, reject) => {
       stream = client.stream(tag, payload, (event) => { const value = pick(event); if (value !== undefined) resolve(value); });
-      stream!.done.then(() => reject(new Error(`T3 ended ${tag}`)), reject);
-    }), 15000, "T3 timed out").finally(() => { try { stream?.cancel(); } catch {} });
+      stream!.done.then(() => reject(new Error(`Pixza Engine ended ${tag}`)), reject);
+    }), 15000, "Pixza Engine timed out").finally(() => { try { stream?.cancel(); } catch {} });
   }
   const shellThreads = (omitIdleSubagents = true, environmentId = "local") => firstOf<(BotThread & { updatedAt?: string | null })[]>("orchestration.subscribeShell", { omitIdleSubagents }, (event) => event.kind === "snapshot" ? event.snapshot?.threads ?? [] : undefined, environmentId);
   const usageRoutines = (environmentId = "local") => firstOf<UsageRoutine[]>("scheduledTasks.subscribe", {}, (event) => Array.isArray(event.tasks) ? event.tasks : undefined, environmentId);
@@ -134,7 +134,7 @@ export function createBotEnvironments({ pool, listBots, rooms, localEnvironmentI
       projectIds: bots.filter((bot) => !bot.adopted).map((bot) => bot.projectId),
       rootIds: bots.map((bot) => bot.mainThreadId),
     }, { threads: () => shellThreads(false, env), dispatch: (command) => pool.dispatch(env, command) }));
-    if (settled.length) console.log(`[settle] settled ${settled.length} Bot thread${settled.length === 1 ? "" : "s"} in T3`);
+    if (settled.length) console.log(`[settle] settled ${settled.length} Bot thread${settled.length === 1 ? "" : "s"} in Pixza Engine`);
   }
 
   /** The Bots whose main threads have tasks still running on a machine. Throws after the rest if any couldn't be read, so they're tried again. */

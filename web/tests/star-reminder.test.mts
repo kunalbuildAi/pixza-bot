@@ -116,8 +116,8 @@ test("hidden on a cold or empty load, shown once a Bot has answered", async () =
     assert.equal(card(), null, "first turn still running");
     await act(async () => useApp.setState(answered));
     assert.ok(card(), "shown after a completed reply");
-    assert.match(card()!.textContent ?? "", /Enjoying Threebot\?/);
-    assert.ok(card()!.querySelector('a[aria-label="Star Threebot on GitHub"]'));
+    assert.match(card()!.textContent ?? "", /Enjoying Pixza Bot\?/);
+    assert.ok(card()!.querySelector('a[aria-label="Star Pixza Bot on GitHub"]'));
     // The next turn starting doesn't make it flicker away.
     await act(async () => useApp.setState({ threads: { "t-alpha": running }, previews: asked }));
     assert.ok(card(), "stays while the next turn runs");

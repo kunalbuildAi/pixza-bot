@@ -606,7 +606,7 @@ test("a push with no icon keeps the app icon and drops malformed extras", async 
   });
   assert.ok(notice);
   const options = notice.options as NotificationOptions & { timestamp?: number };
-  assert.equal(notice.title, "Threebot");
+  assert.equal(notice.title, "Pixza Bot");
   assert.equal(options.tag, "threebot");
   assert.equal(options.icon, "/icon-192.png");
   assert.equal(options.timestamp, undefined);

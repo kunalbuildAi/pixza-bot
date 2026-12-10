@@ -74,7 +74,7 @@ export class T3Client {
     await new Promise((resolve, reject) => {
       this.ws.addEventListener("open", resolve, { once: true });
       this.ws.addEventListener("error", (e) => reject((e as ErrorEvent).error ?? new Error("ws error")), { once: true });
-      if (this.timeoutMs) timer = setTimeout(() => { reject(new T3TimeoutError("T3 socket did not open in time")); this.ws.close(); }, this.timeoutMs);
+      if (this.timeoutMs) timer = setTimeout(() => { reject(new T3TimeoutError("Pixza Engine socket did not open in time")); this.ws.close(); }, this.timeoutMs);
     }).finally(() => clearTimeout(timer));
     this.ws.addEventListener("message", (ev) => this.#onMessage(ev.data));
     this.ws.addEventListener("close", (ev) => {
@@ -128,7 +128,7 @@ export class T3Client {
         timer = setTimeout(() => {
           // A late answer finds no pending entry and is dropped.
           this.pending.delete(id);
-          reject(new T3TimeoutError(`T3 did not answer ${tag} in ${limit} ms`));
+          reject(new T3TimeoutError(`Pixza Engine did not answer ${tag} in ${limit} ms`));
         }, limit);
       }
       try {

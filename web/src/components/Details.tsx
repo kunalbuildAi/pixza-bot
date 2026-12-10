@@ -6,6 +6,7 @@ import { ModelLabel, ModelPicker, modelDisplayName } from "./ModelPicker";
 import { CodingWorkRows } from "./MachinesPane";
 import { BotExportDialog } from "./BotArchive";
 import { BotMcpSection } from "./McpServers";
+import { BotGuardrailsCard } from "./Phase4Settings";
 import { t3 } from "../lib/t3";
 import { Avatar, useLegacyValidatorRevision } from "./Avatar";
 import { botRole } from "../lib/botRoles";
@@ -267,6 +268,7 @@ export function Details({ bot, threadId }: { bot: Bot; threadId: string | null }
             {!showRoutines && !archived && (threadId === bot.mainThreadId || threadId === botMainThreadKey(bot)) && <BotMachineSection bot={bot} />}
             {!showRoutines && !archived && threadId === bot.mainThreadId && <CodingWorkSection bot={bot} />}
             {!showRoutines && !archived && <BotUsageLine bot={bot} />}
+            {!showRoutines && !archived && threadId === bot.mainThreadId && <div className="mb-5"><BotGuardrailsCard botSlug={bot.slug} /></div>}
             {!showRoutines && threadId && <ThreadFamily bot={bot} threadId={threadId} />}
             {!showRoutines && threadId && <SideChatList parentThreadId={threadId} />}
             {threadId && threadId !== bot.mainThreadId && bot.mainThreadId && <Pill variant="soft" className="mb-4" onClick={() => bot.mainThreadId && selectThread(bot, bot.mainThreadId)}>Back to {bot.name}</Pill>}
@@ -384,7 +386,7 @@ function BotMachineSection({ bot }: { bot: Bot }) {
               {busy ? "Continuing…" : "Continue here"}
             </Pill>
           ) : (
-            <Pill variant="soft" disabled={busy || !bot.mainThreadId} onClick={() => void moveBot()} title="Move this Bot's conversation and workspace via T3 Thread Handoff">
+            <Pill variant="soft" disabled={busy || !bot.mainThreadId} onClick={() => void moveBot()} title="Move this Bot's conversation and workspace to another machine">
               <ArrowRightLeft size={13} /> {busy ? "Moving…" : "Move"}
             </Pill>
           )}
@@ -855,11 +857,11 @@ function RoutineDetail({ bot, task, onBack, onEdit, leaveRef }: { bot: Bot; task
           <div className="flex flex-wrap gap-1">{WEEKDAY_SHORT.map((label, day) => { const on = scheduleDraft.weekdays.includes(day); return <label key={label} className={clsx("flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl text-[12px] transition-colors focus-within:ring-2 focus-within:ring-accent max-sm:min-h-11", on ? "bg-pill text-pill-fg" : "bg-elevated text-fg hover:bg-hover")}><input type="checkbox" disabled={savingEdit} className="sr-only" aria-label={WEEKDAY_LONG[day]} checked={on} onChange={() => { setScheduleDraft({ ...scheduleDraft, weekdays: on ? scheduleDraft.weekdays.filter((value) => value !== day) : [...scheduleDraft.weekdays, day] }); setEditError(""); }} /><span aria-hidden="true">{label}</span></label>; })}</div>
           <p className="mt-1 text-[12px] text-muted">{weekdayNote}</p>
         </fieldset>
-        <p className="text-[12px] text-muted">Uses the T3 server’s clock and daylight saving rules.</p>
+        <p className="text-[12px] text-muted">Uses the Pixza server’s clock and daylight saving rules.</p>
       </div>}
       {scheduleDraft.type === "once" && <div className="mt-2"><input type="datetime-local" disabled={savingEdit} aria-label="Date and time" aria-invalid={editError ? true : undefined} aria-describedby={editError ? `${editIds}-error` : undefined} value={scheduleDraft.local} onChange={(event) => { setScheduleDraft({ ...scheduleDraft, local: event.target.value }); setEditError(""); }} className="min-h-11 w-full rounded-xl bg-elevated px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent max-sm:min-h-11" /></div>}
       {editorFooter()}
-    </div> : <div className="rounded-2xl bg-card px-3.5 py-3 text-[13px]">{scheduleText(task, timezone)}{!task.enabled && <p className="mt-1 text-muted">{task.schedule.type === "webhook" ? "Paused. Webhook deliveries will not dispatch work." : "Paused. Scheduled runs are off; Test still dispatches work."}</p>}{task.schedule.type === "fixed_time" && <p className="mt-1 text-[12px] text-muted">Uses the T3 server’s clock and daylight saving rules. Changing your display timezone does not change this schedule.</p>}</div>}</Section>
+      </div> : <div className="rounded-2xl bg-card px-3.5 py-3 text-[13px]">{scheduleText(task, timezone)}{!task.enabled && <p className="mt-1 text-muted">{task.schedule.type === "webhook" ? "Paused. Webhook deliveries will not dispatch work." : "Paused. Scheduled runs are off; Test still dispatches work."}</p>}{task.schedule.type === "fixed_time" && <p className="mt-1 text-[12px] text-muted">Uses the Pixza server’s clock and daylight saving rules. Changing your display timezone does not change this schedule.</p>}</div>}</Section>
     <Section title="Where it runs"><div role="group" aria-label="Where it runs" className={clsx("rounded-2xl bg-card px-3.5 py-3 text-[13px]", busyBlock && "opacity-60")} aria-busy={busyBlock || undefined}>
       {destination === "chat" ? <>
         <div className="flex min-w-0 items-center gap-2"><ModelLabel value={chatModel} wrap /></div>

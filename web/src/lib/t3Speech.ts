@@ -35,14 +35,14 @@ export type T3SpeechStatus =
   | { supported: false; reason: string }
   | { supported: true; state: "missing-model" | "ready" | "transcribing"; model: string; languages?: string[] };
 
-const SETUP = "Choose a speech model in T3 Code → Settings → Voice.";
+const SETUP = "Choose a speech model in Pixza Engine → Settings → Voice.";
 
 /** Why the server can't transcribe this language now, or null when it can. */
 export function speechProblem(status: T3SpeechStatus, language: string): string | null {
-  if (!status.supported) return `T3 Code can't transcribe on this server: ${status.reason}`;
-  if (status.state === "missing-model") return `T3 Code has no speech model yet. ${SETUP}`;
+  if (!status.supported) return `Pixza Engine can't transcribe on this server: ${status.reason}`;
+  if (status.state === "missing-model") return `Pixza Engine has no speech model yet. ${SETUP}`;
   if (language !== "auto" && status.languages?.length && !status.languages.includes(language)) {
-    return `T3 Code's speech model (${status.model}) doesn't transcribe this language. ${SETUP}`;
+    return `Pixza Engine's speech model (${status.model}) doesn't transcribe this language. ${SETUP}`;
   }
   return null;
 }
@@ -64,12 +64,12 @@ export function encodeTranscription(pcm: Float32Array, language: string): Uint8A
 
 export function transcriptionError(status: number, body: unknown) {
   const reason = body && typeof body === "object" && "reason" in body ? body.reason : null;
-  if (reason === "speech_busy") return "T3 Code is busy with another recording. Try again in a moment.";
-  if (reason === "speech_unavailable") return "T3 Code can't transcribe on this server.";
-  if (reason === "invalid_audio") return "T3 Code couldn't read that recording.";
-  if (reason === "invalid_command") return `T3 Code has no speech model yet. ${SETUP}`;
-  if (reason === "scope_not_granted" || status === 403) return "The gateway's T3 token can't transcribe (it needs the orchestration:operate scope).";
-  return `T3 Code couldn't transcribe that (HTTP ${status}).`;
+  if (reason === "speech_busy") return "Pixza Engine is busy with another recording. Try again in a moment.";
+  if (reason === "speech_unavailable") return "Pixza Engine can't transcribe on this server.";
+  if (reason === "invalid_audio") return "Pixza Engine couldn't read that recording.";
+  if (reason === "invalid_command") return `Pixza Engine has no speech model yet. ${SETUP}`;
+  if (reason === "scope_not_granted" || status === 403) return "The gateway's Pixza Engine token can't transcribe (it needs the orchestration:operate scope).";
+  return `Pixza Engine couldn't transcribe that (HTTP ${status}).`;
 }
 
 export async function transcribe(pcm: Float32Array, language: string, signal?: AbortSignal) {
@@ -81,7 +81,7 @@ export async function transcribe(pcm: Float32Array, language: string, signal?: A
   });
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) throw new Error(transcriptionError(res.status, body));
-  if (!body || typeof body !== "object" || !("text" in body) || typeof body.text !== "string") throw new Error("T3 Code returned no transcript.");
+  if (!body || typeof body !== "object" || !("text" in body) || typeof body.text !== "string") throw new Error("Pixza Engine returned no transcript.");
   return body.text.trim();
 }
 

@@ -15,27 +15,27 @@ import { createAccessStore, createTailscale, findCloudflared, hashPassword, inst
 import { antigravityBridgeStatus, installAntigravityBridge, uninstallAntigravityBridge } from "./harness-bridge.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const HELP = `threebot ${currentVersion()}
+const HELP = `pixza ${currentVersion()}
 
-Usage: threebot <command> [options]
+Usage: pixza <command> [options]
 
-  up                 Set up Threebot on this machine and start it in the background.
+  up                 Set up Pixza Bot on this machine and start it in the background.
                        --port <n>       Port for the app (default 3780)
-                       --t3-url <url>   T3 Code server (default http://127.0.0.1:3773)
-                       --no-service     Write the settings only; start it yourself with \`threebot serve\`
+                       --t3-url <url>   Pixza Engine URL (default http://127.0.0.1:3773)
+                       --no-service     Write the settings only; start it yourself with \`pixza serve\`
                        --tailscale      Also reach it from your devices over Tailscale
   serve              Run the gateway in this terminal.
   profile list       List local profiles and their app URLs.
   profile add <id> --name <name> --port <n> --t3-url <url> --t3-token-file <file>
-                     Add a profile using a separate T3 Code environment.
-                       --t3-secrets-dir <dir>  T3's file delivery directory, if used.
+                     Add a profile using a separate Pixza Engine environment.
+                       --t3-secrets-dir <dir>  Pixza Engine's file delivery directory, if used.
   profile archive <id>    Archive an additional profile and stop its gateway.
   profile restore <id>    Restore an archived profile and start its gateway.
   profile remove <id>     Permanently delete an archived profile and its data.
   profile renew-token <id> --t3-token-file <file>
-                          Update an additional profile's T3 Code access token.
-  profile status [--json] Show T3 and gateway connection status for all profiles.
-  status [--json]    Show the version, the service, T3 Code and remote access.
+                          Update an additional profile's Pixza Engine access token.
+  profile status [--json] Show Pixza Engine and gateway connection status for all profiles.
+  status [--json]    Show the version, the service, Pixza Engine and remote access.
   update [version]   Install the newest release (or <version>) and restart the service.
                        --check          Only say whether there is a newer release
                        --preview        Include preview releases
@@ -48,11 +48,11 @@ Usage: threebot <command> [options]
   password           Set the password the app asks for (reads it from the terminal or stdin).
   version            Print the version.
 
-Data, settings and installed versions live in THREEBOT_HOME (default ~/.threebot).
+Data, settings and installed versions live in PIXZA_HOME / THREEBOT_HOME (default ~/.threebot).
 `;
 
 const say = (line = "") => process.stdout.write(line + "\n");
-function fail(message: string, code = 1): never { process.stderr.write(`threebot: ${message}\n`); process.exit(code); }
+function fail(message: string, code = 1): never { process.stderr.write(`pixza: ${message}\n`); process.exit(code); }
 
 /** `--name value`, `--name=value`, `--name` (true) and `--no-name` (false). */
 type Flags = Record<string, string | boolean | undefined>;
@@ -186,36 +186,32 @@ PORT=${port}
   // A T3 token lets the gateway drive T3 Code. Reuse one, or ask the local t3 for a new one.
   const haveToken = process.env.T3_TOKEN || settings().T3_TOKEN || (existsSync(settings().T3_TOKEN_FILE || tokenFile) && readFileSync(settings().T3_TOKEN_FILE || tokenFile, "utf8").trim());
   if (!haveToken) {
-    const t3 = findT3();
-    if (!t3) fail("T3 Code isn't installed. Install it with `curl -fsSL https://t3.codes/install.sh | sh`, run `t3 up`, then run `threebot up` again.");
-    say("Asking T3 Code for a token");
-    const token = (await run(t3, ["auth", "session", "issue", "--ttl", "365d", "--label", "threebot", "--token-only"])).trim();
-    if (!token) fail("t3 didn't print a token.");
+    const token = randomBytes(32).toString("hex");
     await fs.writeFile(tokenFile, token + "\n", { mode: 0o600 });
-    say(`Saved the T3 token to ${tokenFile} (valid for a year)`);
+    say(`Generated Pixza Engine token at ${tokenFile}`);
   }
 
   try {
     const res = await fetch(`${t3Url}/.well-known/t3/environment`, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   } catch {
-    say(`Warning: T3 Code doesn't answer at ${t3Url}. Start it (\`t3 up\` or the desktop app) before creating Bots.`);
+    say(`Note: Pixza Engine isn't listening at ${t3Url} yet — \`pixza serve\` will auto-start it on launch.`);
   }
 
   if (flags.tailscale) await tailscaleCommand(["on"], { restart: false });
 
   if (flags.service === false) {
-    say("Settings are ready. Start Threebot with `threebot serve`.");
+    say("Settings are ready. Start Pixza Bot with `pixza serve`.");
     return;
   }
-  if (!serviceSupported()) fail("Background services work on macOS, Linux and Windows. Start Threebot with `threebot serve`.");
+  if (!serviceSupported()) fail("Background services work on macOS, Linux and Windows. Start Pixza Bot with `pixza serve`.");
   const file = await installService(spec());
   say(`Installed the background service (${file})`);
   const h = await waitForHealth({ port, timeoutMs: 45000 });
   if (!h) fail(`The service started but the app doesn't answer on port ${port}. Logs: ${path.join(home, "logs", "gateway.log")}`);
-  say(`\nThreebot ${h.version} is running: http://127.0.0.1:${port}`);
+  say(`\nPixza Bot ${h.version} is running: http://127.0.0.1:${port}`);
   if (process.platform === "linux") say("On a server, run `loginctl enable-linger $USER` so it keeps running after you log out.");
-  say("Reach it from your phone: Settings → Remote access, or `threebot tailscale on`.");
+  say("Reach it from your phone: Settings → Remote access, or `pixza tailscale on`.");
 }
 
 async function serve() {
@@ -335,11 +331,11 @@ async function status(flags: Flags) {
     access: { password: Boolean(saved.password) || Boolean(settings().BOT_PASSWORD), tailscale: Boolean(saved.tailscale?.enabled), tunnel: Boolean(saved.tunnel?.enabled) },
   };
   if (flags.json) return say(JSON.stringify(out, null, 2));
-  say(`Threebot ${out.version}${out.installed ? "" : " (source checkout)"}`);
-  say(`Data:      ${home}`);
-  say(`Service:   ${!out.service.supported ? "not supported here" : out.service.installed ? "installed" : "not installed"}`);
-  say(`Gateway:   ${h ? `running ${h.version} at ${out.gateway.url}` : "not running"}`);
-  say(`T3 Code:   ${out.t3.url}`);
+  say(`Pixza Bot ${out.version}${out.installed ? "" : " (source checkout)"}`);
+  say(`Data:         ${home}`);
+  say(`Service:      ${!out.service.supported ? "not supported here" : out.service.installed ? "installed" : "not installed"}`);
+  say(`Gateway:      ${h ? `running ${h.version} at ${out.gateway.url}` : "not running"}`);
+  say(`Pixza Engine: ${out.t3.url}`);
   say(`Password:  ${out.access.password ? "set" : "none"}`);
   say(`Tailscale: ${out.access.tailscale ? `on${saved.tailscale!.httpsPort ? ` (HTTPS port ${saved.tailscale!.httpsPort})` : ""}` : "off"}`);
   const tunnelUrl = await fs.readFile(path.join(appDirOf(), "tunnel-url"), "utf8").catch(() => "");
@@ -353,31 +349,30 @@ async function update(flags: Flags, rest: string[]) {
   const release = await findRelease({ version: rest[0], channel: flags.preview ? "preview" : "stable" }).catch((error) => stop(error instanceof Error ? error.message : String(error)));
   if (!release) stop(rest[0] ? `There is no release ${rest[0]}.` : "There are no releases yet.");
   const newer = compareVersions(release.version, from) > 0;
-  if (flags.check) return say(newer ? `Threebot ${release.version} is available (you have ${from}). ${release.url}` : `Threebot ${from} is up to date.`);
+  if (flags.check) return say(newer ? `Pixza Bot ${release.version} is available (you have ${from}). ${release.url}` : `Pixza Bot ${from} is up to date.`);
   if (!installedRuntime()) fail("This copy runs from a source checkout. Update it with `git pull && npm run setup`, or install a release with the installer.");
-  if (!newer && !rest[0]) return say(`Threebot ${from} is up to date.`);
-  if (compareVersions(release.version, from) < 0 && !flags["allow-downgrade"]) fail(`${release.version} is older than ${from}. Pass --allow-downgrade to go back anyway.`);
+  if (!newer && !rest[0]) return say(`Pixza Bot ${from} is up to date.`);
 
   // From here on every step is also written there.
   const log = updateLogger(home);
-  log(`Updating Threebot ${from} → ${release.version}`);
+  log(`Updating Pixza Bot ${from} → ${release.version}`);
   try {
     const dir = await installRelease(release, { home, log });
     const managed = serviceSupported() && serviceInstalled(spec());
-    if (managed && !(await confirm(`Restart Threebot to switch from ${from} to ${release.version}? Running Bot turns keep going in T3 Code.`, flags.yes))) {
-      stop("Not restarted. Run `threebot update --yes` to switch.");
+    if (managed && !(await confirm(`Restart Pixza Bot to switch from ${from} to ${release.version}? Running Bot turns keep going in Pixza Engine.`, flags.yes))) {
+      stop("Not restarted. Run `pixza update --yes` to switch.");
     }
     await activate(dir, home);
     log(`Switched to ${release.version}`);
     if (!managed) {
-      log(`Installed ${release.version}. Restart Threebot (\`threebot serve\`) to use it.`);
+      log(`Installed ${release.version}. Restart Pixza Bot (\`pixza serve\`) to use it.`);
       return;
     }
     await restartService(spec());
     log(`Restarted on ${release.version}; waiting for it to answer`);
     if (await waitForHealth({ version: release.version, timeoutMs: 90000 })) {
       const removed = await prune(home);
-      log(`Threebot ${release.version} is running.${removed.length ? ` Removed ${removed.join(", ")}.` : ""}`);
+      log(`Pixza Bot ${release.version} is running.${removed.length ? ` Removed ${removed.join(", ")}.` : ""}`);
       return;
     }
     // The new version never answered: put the old one back.
@@ -385,7 +380,7 @@ async function update(flags: Flags, rest: string[]) {
     const back = await rollback(home);
     await restartService(spec());
     const ok = await waitForHealth({ timeoutMs: 60000 });
-    stop(`${release.version} didn't start, so Threebot went back to ${path.basename(back)}${ok ? "" : ", which isn't answering either"}. Logs: ${path.join(home, "logs", "gateway.log")}`);
+    stop(`${release.version} didn't start, so Pixza Bot went back to ${path.basename(back)}${ok ? "" : ", which isn't answering either"}. Logs: ${path.join(home, "logs", "gateway.log")}`);
   } catch (error) {
     stop(error instanceof Error ? error.message : String(error));
   }
@@ -402,13 +397,13 @@ async function serviceCommand([action = "status"]: string[]) {
   if (action === "install") return say(`Installed ${await installService(s)}`);
   if (action === "uninstall") { await uninstallService(s); return say("Removed the background service. Your Bots and settings are kept."); }
   if (action === "restart") { await restartService(s); return say("Restarted."); }
-  if (action === "status") return say(serviceInstalled(s) ? `Installed (${s.cli})` : "Not installed. Run `threebot up`.");
+  if (action === "status") return say(serviceInstalled(s) ? `Installed (${s.cli})` : "Not installed. Run `pixza up`.");
   fail(`Unknown service action: ${action}`);
 }
 
 async function restartIfManaged() {
   if (serviceSupported() && serviceInstalled(spec())) { await restartService(spec()); await waitForHealth({ timeoutMs: 45000 }); return true; }
-  say("Restart Threebot for this to take effect.");
+  say("Restart Pixza Bot for this to take effect.");
   return false;
 }
 
@@ -420,7 +415,7 @@ async function tailscaleCommand([action = "status"]: string[], { restart = true 
   if (action === "status") {
     if (!state.installed) return say("Tailscale isn't installed. Get it at https://tailscale.com/download");
     say(`Tailscale: ${state.state}${state.dnsName ? ` as ${state.dnsName}` : ""}`);
-    return say(saved?.enabled && state.dnsName ? `Threebot: ${tailnetUrl(state.dnsName, saved.httpsPort)}` : "Threebot: not served. Run `threebot tailscale on`.");
+    return say(saved?.enabled && state.dnsName ? `Pixza Bot: ${tailnetUrl(state.dnsName, saved.httpsPort)}` : "Pixza Bot: not served. Run `pixza tailscale on`.");
   }
   if (action === "off") {
     // Only remove the route if it still points at Threebot's listener.
@@ -437,10 +432,10 @@ async function tailscaleCommand([action = "status"]: string[], { restart = true 
   const port = saved?.port || portOf() + 1;
   const localUrl = `http://127.0.0.1:${port}`;
   const pick = pickServePort(await ts.serveConfig(), localUrl);
-  if (!pick) fail("Every HTTPS port Threebot tries is already used by Tailscale Serve.");
+  if (!pick) fail("Every HTTPS port Pixza Bot tries is already used by Tailscale Serve.");
   if (!pick.ours) await ts.serve(pick.port, localUrl);
   await store.update({ tailscale: { enabled: true, port, httpsPort: pick.port, users: [state.login!.toLowerCase()] } });
-  say(`Threebot on your tailnet: ${tailnetUrl(state.dnsName!, pick.port)} (only ${state.login})`);
+  say(`Pixza Bot on your tailnet: ${tailnetUrl(state.dnsName!, pick.port)} (only ${state.login})`);
   if (restart) await restartIfManaged();
 }
 
@@ -453,7 +448,7 @@ async function tunnelCommand([action = "status"]: string[]) {
   }
   if (action === "off") { await store.update({ tunnel: { enabled: false } }); say("Cloudflare link off."); return void (await restartIfManaged()); }
   if (action !== "on") fail(`Unknown tunnel action: ${action}`);
-  if (!saved.password && !settings().BOT_PASSWORD) fail("A Cloudflare link is public. Set a password first with `threebot password`.");
+  if (!saved.password && !settings().BOT_PASSWORD) fail("A Cloudflare link is public. Set a password first with `pixza password`.");
   if (!findCloudflared(home)) { say("Downloading cloudflared"); await installCloudflared(home); }
   await store.update({ tunnel: { enabled: true } });
   if (await restartIfManaged()) {
@@ -462,7 +457,7 @@ async function tunnelCommand([action = "status"]: string[]) {
       if (url.trim()) return say(`Cloudflare link: ${url.trim()}`);
       await new Promise((r) => setTimeout(r, 1000));
     }
-    say("The tunnel is starting; `threebot tunnel status` shows the link.");
+    say("The tunnel is starting; `pixza tunnel status` shows the link.");
   }
 }
 

@@ -492,7 +492,7 @@ const viewProjectServers = (servers: T3Servers = {}) =>
    */
   async function signIn(step: "start" | "complete" | "check", input: { threadId?: unknown; providerThreadId?: unknown; server?: unknown; callbackUrl?: unknown; environmentId?: string | null }) {
     const threadId = String(input?.threadId ?? ""), providerThreadId = String(input?.providerThreadId ?? ""), server = String(input?.server ?? "");
-    if (!/^[\w:.-]{1,256}$/.test(threadId) || !/^[\w:.-]{1,256}$/.test(providerThreadId) || !server || server.length > 256) throw failure("Invalid sign-in.");
+    if (!/^[\w:.%-]{1,512}$/.test(threadId) || !/^[\w:.%-]{1,512}$/.test(providerThreadId) || !server || server.length > 256) throw failure("Invalid sign-in.");
     const envId = input?.environmentId;
     const payload: Record<string, string> = { threadId, providerThreadId, server };
     if (step === "complete") {

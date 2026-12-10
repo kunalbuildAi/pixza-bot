@@ -35,7 +35,7 @@ export function NewBotDialog() {
   const host = hosts.find((machine) => machine.environmentId === hostChoice) ?? null;
   const moreSummary = host ? `On ${host.label} · section, role, instructions, look` : hosts.length ? "Machine, section, role, instructions, look" : "Section, role, instructions, look";
   const first = Object.keys(bots).length === 0;
-  const [name, setName] = useState(first ? "Threebot" : "");
+  const [name, setName] = useState(first ? "Pixza Bot" : "");
   const [sectionChoice, setSectionChoice] = useState("");
   const [sectionName, setSectionName] = useState("");
   const [label, setLabel] = useState("");
@@ -279,7 +279,7 @@ export function ReleaseBotDialog({ slug }: { slug: string }) {
     <Modal onClose={close} className="release-bot-sheet w-[420px]">
       <div className="p-5">
         <div className="text-[15px] font-semibold">Turn {bot.name} back into a plain project?</div>
-        <p className="mt-2 text-[13.5px] text-muted">The project, its T3 threads and its git history stay exactly as they are. The Bot's instructions and settings files leave the folder, and its memory and library are archived on the server, not deleted.</p>
+        <p className="mt-2 text-[13.5px] text-muted">The project, its threads and its git history stay exactly as they are. The Bot's instructions and settings files leave the folder, and its memory and library are archived on the server, not deleted.</p>
         <p className="mt-2 truncate font-mono text-[12px] text-muted" title={bot.workspaceRoot}>{bot.workspaceRoot}</p>
       </div>
       <div className="flex justify-end gap-2 border-t border-line p-3">

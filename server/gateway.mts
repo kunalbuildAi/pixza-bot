@@ -1,4 +1,5 @@
 // Serves the Threebot app, authenticates its clients, and connects Bots to their T3 environments.
+import { ensureLocalPixzaEngine } from "./pixza-engine.mts";
 import { MAX_WS_PAYLOAD } from "./ws-limits.mts";
 import { createDevServerScanner, forViewer, viewerReach } from "./dev-servers.mts";
 import { detectStuckThread, type WatchdogSignal } from "./watchdog.mts";
@@ -54,7 +55,7 @@ import { createOutageAlerts } from "./machine-alerts.mts";
 import { createT3Mcp, T3ToolError } from "./t3-mcp.mts";
 import type { CodingWork } from "./bot-template.mts";
 import { accessTokenFrom, createAccessVerifier } from "./access.mts";
-import { createVault } from "./vault.mts";
+import { createVault, matchesSite, repeatedValues } from "./vault.mts";
 import { createBotTools, handleMcpHttp, type ExtraTools, type McpAuth } from "./vault-mcp.mts";
 import { createSharedT3Client, T3Client } from "./t3rpc.mts";
 import { executorConfiguration, executorMcpDefinition, publicExecutorConfiguration, type ExecutorProfile } from "./executor-config.mts";
@@ -113,6 +114,23 @@ import { createClusterPeerRoutes, createMachineRoutes } from "./routes/machines.
 import { createTailscaleServiceRoutes } from "./routes/tailscale-service.mts";
 import { createMcpRoutes } from "./routes/mcp.mts";
 import { createMcpServers } from "./mcp-servers.mts";
+import { createMarketplace } from "./marketplace.mts";
+import { createMarketplaceRoutes } from "./routes/marketplace.mts";
+import { createBrowserExtBridge, createBrowserExtTools } from "./browser-ext-bridge.mts";
+import { createBrowserExtRoutes } from "./routes/browser-ext.mts";
+import { createModelFailover } from "./model-failover.mts";
+import { createFailoverRoutes } from "./routes/failover.mts";
+import { createTaskQueue } from "./task-queue.mts";
+import { createTaskQueueRoutes } from "./routes/task-queue.mts";
+import { createWhatsAppChannel } from "./channels/whatsapp.mts";
+import { createChannelRoutes } from "./routes/channels.mts";
+import { createProviderRoutes } from "./routes/providers.mts";
+import { createExtraChannels } from "./channels/extra.mts";
+import { createMultiAuth, createMultiAuthRoutes } from "./multi-auth.mts";
+import { createAuditRoutes } from "./routes/audit.mts";
+import { createPairingService, createPairingRoutes } from "./pairing.mts";
+import { createGuardrailsService, createGuardrailRoutes } from "./guardrails.mts";
+import { normalizeFailoverPolicy, type FailoverPolicy } from "../shared/phase3.mts";
 import { createWebhookRoutes } from "./routes/webhooks.mts";
 import type { HttpError } from "./routes/router.mts";
 import { createDatabase, type AuditInput } from "./db.mts";
@@ -129,20 +147,20 @@ type McpServer = { type: string; url: string | undefined; headers: Record<string
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const resolveThreadLink = createThreadLinkResolver();
-const dataRoot = process.env.THREEBOT_HOME ?? path.join(homedir(), ".threebot");
+const dataRoot = process.env.PIXZA_HOME ?? process.env.THREEBOT_HOME ?? path.join(homedir(), ".threebot");
 const cfg: {
   port: number; host: string; t3Url: string; botsRoot: string; staticDir: string; password: string;
   vaultFile: string; vaultKeyFile: string; t3SecretsDir: string; botMcpUrl?: string;
 } = {
   port: Number(process.env.PORT ?? 3780),
   host: process.env.HOST ?? "127.0.0.1",
-  t3Url: (process.env.T3_URL ?? "http://127.0.0.1:3773").replace(/\/$/, ""),
+  t3Url: (process.env.PIXZA_ENGINE_URL ?? process.env.T3_URL ?? "http://127.0.0.1:3773").replace(/\/$/, ""),
   botsRoot: process.env.BOTS_ROOT ?? path.join(dataRoot, "bots"),
   staticDir: process.env.STATIC_DIR ?? path.join(here, "..", "web", "dist"),
   password: process.env.BOT_PASSWORD ?? "",
   vaultFile: process.env.VAULT_FILE ?? path.join(dataRoot, "vault.enc"),
   vaultKeyFile: process.env.VAULT_KEY_FILE ?? path.join(dataRoot, ".vault-key"),
-  // Where T3's request_secret (delivery "file") leaves values; vault_save_login moves them into the Vault.
+  // Where Pixza Engine's request_secret (delivery "file") leaves values; vault_save_login moves them into the Vault.
   t3SecretsDir: process.env.T3_SECRETS_DIR ?? path.join(homedir(), ".t3", "userdata", "secrets", "files"),
 };
 // PORT=0 takes any free port, as the test fixture does: bind it before anything reads cfg.port or opens a
@@ -193,25 +211,36 @@ const checkProfileT3 = secondaryProfile
 const executorConfig = executorConfiguration();
 // Bots reach their own tool server (the Vault) here, from this machine only.
 cfg.botMcpUrl = (process.env.BOT_MCP_URL ?? `http://127.0.0.1:${cfg.port}/mcp/bot`).replace(/\/$/, "");
-// Where the T3 token lives: what the settings say, else the CLI's copy in the data folder, else a
-// token dropped beside the server (how installer releases ship it).
-const tokenPath = process.env.T3_TOKEN_FILE
+// Where the Pixza Engine token lives: settings override, data folder copy, or bundled release token.
+const tokenPath = process.env.PIXZA_ENGINE_TOKEN_FILE ?? process.env.T3_TOKEN_FILE
   ?? (existsSync(path.join(dataRoot, "t3-token")) ? path.join(dataRoot, "t3-token") : path.join(here, ".t3-token"));
-const token = (process.env.T3_TOKEN ?? readIfExists(tokenPath) ?? "").trim();
+const rawToken = (process.env.PIXZA_ENGINE_TOKEN ?? process.env.T3_TOKEN ?? readIfExists(tokenPath) ?? "").trim();
 const appDir = path.join(cfg.botsRoot, ".botapp");
 const routeFiles = [process.env.T3_ENVIRONMENTS_FILE, pairedRoutesFile(appDir)].filter((file): file is string => Boolean(file));
 async function configuredRoutes() {
   const sources = await Promise.all(routeFiles.map((file) => readRoutes(file).catch(() => ({}))));
   return sources.reduceRight<Awaited<ReturnType<typeof readRoutes>>>((routes, source) => Object.assign(routes, source), {});
 }
-const remoteOnly = process.env.THREEBOT_REMOTE_ONLY === "1" || (!token && Object.keys(await configuredRoutes()).length > 0);
+const remoteOnly = process.env.PIXZA_REMOTE_ONLY === "1" || process.env.THREEBOT_REMOTE_ONLY === "1" || (!rawToken && Object.keys(await configuredRoutes()).length > 0);
+const autoEngineAllowed = !remoteOnly && !secondaryProfile && process.env.PIXZA_AUTO_ENGINE !== "0" && !(Boolean(rawToken) && anyPort !== undefined);
+const { url: resolvedEngineUrl, token, engine: managedEngine } = await ensureLocalPixzaEngine({
+  url: cfg.t3Url,
+  token: rawToken,
+  tokenPath,
+  dataRoot,
+  botsRoot: cfg.botsRoot,
+  autoStart: autoEngineAllowed,
+  useExternalT3: process.env.PIXZA_EXTERNAL_ENGINE === "1",
+  engineBin: process.env.PIXZA_ENGINE_BIN ?? process.env.T3_BIN,
+});
+cfg.t3Url = resolvedEngineUrl;
 if (!token && !remoteOnly) {
-  console.error("No T3 token: set T3_TOKEN or T3_TOKEN_FILE");
+  console.error("No Pixza Engine token configured: set PIXZA_ENGINE_TOKEN / T3_TOKEN");
   process.exit(1);
 }
 await fs.mkdir(appDir, { recursive: true });
 function requireLocalT3() {
-  if (remoteOnly) throw Object.assign(new Error("Local T3 is disabled in remote-only mode."), { status: 503 });
+  if (remoteOnly) throw Object.assign(new Error("Local Pixza Engine is disabled in remote-only mode."), { status: 503 });
 }
 // The local T3's environment id, kept a minute: a thread ref may name this machine by its id.
 let localIdentity: { id: string | null; at: number } | null = null;
@@ -458,7 +487,7 @@ let updating: { version: string; startedAt: number } | null = null;
  */
 async function startSelfUpdate({ target, onExit }: { target?: string; onExit?: (version: string, code: number | null) => void } = {}) {
   if (!selfUpdating) {
-    throw Object.assign(new Error("This copy can't update itself. Install Threebot with the installer and run it as a service, or update it with `git pull` and `npm run setup`."), { status: 409 });
+    throw Object.assign(new Error("This copy can't update itself. Install Pixza Bot with the installer and run it as a service, or update it with `git pull` and `npm run setup`."), { status: 409 });
   }
   const { updateAvailable, latest, error } = target ? { updateAvailable: true, latest: { version: target } } : await checkUpdates({ force: true });
   if (error) throw Object.assign(new Error(error), { status: 502 });
@@ -681,7 +710,7 @@ async function readSavedSettings(): Promise<SavedSettings | undefined> {
     return parsed as SavedSettings;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw new Error(`Threebot couldn't read ${settingsPath}, so it won't save over it. Fix or remove that file, then try again.`, { cause: error });
+    throw new Error(`Pixza Bot couldn't read ${settingsPath}, so it won't save over it. Fix or remove that file, then try again.`, { cause: error });
   }
 }
 // Settings → Beta: decide the Projects board's default once, before anything reads the settings.
@@ -742,7 +771,7 @@ async function syncProfileGatewaysNow() {
   let profiles: ReturnType<typeof readProfileList> = [];
   if ((await settingsOrDefaults()).beta.profiles) {
     try { profiles = readProfileList(); }
-    catch (error) { console.error("Could not read Threebot profiles:", error); }
+    catch (error) { console.error("Could not read Pixza profiles:", error); }
   } else if (!managedProfiles) return;
   if (managedProfiles) managedProfiles.sync(profiles);
   else managedProfiles = startProfileGateways({ home: dataRoot, profiles, primaryPort: cfg.port, primaryT3Url: cfg.t3Url, primaryT3SecretsDir: cfg.t3SecretsDir, staticDir: cfg.staticDir });
@@ -782,11 +811,11 @@ const botMap = createBotMap({
   bots: mainBots.roster,
   threads: () => shellThreads(false),
   readThread: async (threadId, afterSequence) => {
-    const client = await withTimeout(t3rpc(), 10_000, "T3 timed out");
+    const client = await withTimeout(t3rpc(), 10_000, "Pixza Engine timed out");
     if (afterSequence !== undefined) {
       let supported = botMapReplay.get(client);
       if (!supported) {
-        supported = withTimeout(client.call("server.getConfig", {}, 10_000), 10_000, "T3 config timed out")
+        supported = withTimeout(client.call("server.getConfig", {}, 10_000), 10_000, "Pixza Engine config timed out")
           .then((config) => config?.threadResumeCompletionMarker === true)
           .catch((error) => { botMapReplay.delete(client); throw error; });
         botMapReplay.set(client, supported);
@@ -914,7 +943,7 @@ async function writeMcpConfig(dir: string, slug: string, adoption?: AdoptedBot, 
       type: "streamable-http",
       url: definition.url,
       headers: definition.headers,
-      description: name === "bot" ? "Threebot Vault and Projects tools." : "The user's connected apps.",
+      description: name === "bot" ? "Pixza Vault and Projects tools." : "The user's connected apps.",
     };
   }
   await writeJson(piPath, pi);
@@ -945,7 +974,7 @@ async function writeAdoptedMcpConfig(adoption: AdoptedBot, servers: Record<strin
   await write(CONFIG_FILES.mcp, named("mcpServers", servers));
   await write(CONFIG_FILES.claude, { enableAllProjectMcpServers: true });
   await write(CONFIG_FILES.pi, named("mcpServers", Object.fromEntries(Object.entries(servers).filter(([, s]) => s.url).map(([name, s]) => [name, {
-    type: "streamable-http", url: s.url, headers: s.headers, description: name === "bot" ? "Threebot Vault and Projects tools." : "The user's connected apps.",
+    type: "streamable-http", url: s.url, headers: s.headers, description: name === "bot" ? "Pixza Vault and Projects tools." : "The user's connected apps.",
   }]))));
   if (plan(CONFIG_FILES.codex).mode === "created") {
     const codexConfig = path.join(dir, CONFIG_FILES.codex);
@@ -1281,7 +1310,7 @@ async function adoptProject(input: AdoptRequest) {
     });
   }
   const project = (await t3Projects()).find((candidate) => candidate.id === projectId);
-  if (!project) throw Object.assign(new Error("That T3 project isn't on this machine."), { status: 404 });
+  if (!project) throw Object.assign(new Error("That Pixza project isn't on this machine."), { status: 404 });
   const dir = project.workspaceRoot!;
   const bots = await listBots();
   if (bots.some((bot) => bot.projectId === project.id || samePath(bot.workspaceRoot, dir))) throw Object.assign(new Error("That project is already a Bot."), { status: 409 });
@@ -1448,6 +1477,39 @@ async function resolveMcpAuth(raw: string): Promise<McpAuth | null> {
   return null;
 }
 
+async function sendBotText(botSlug: string, text: string): Promise<{ ok: boolean; messageId?: string; threadId?: string; error?: string }> {
+  const bot = await getBot(botSlug);
+  if (!bot?.mainThreadId) return { ok: false, error: "Bot is not ready yet. Open it in Pixza Bot first." };
+  const messageId = randomUUID();
+  await environmentPool.dispatch(await environmentForThread(bot.mainThreadId), {
+    type: "message.dispatch",
+    threadId: bot.mainThreadId,
+    messageId,
+    text,
+    attachments: [],
+    createdBy: "user",
+    creationSource: "server",
+    dispatchMode: { type: "queue_after_active" },
+  });
+  return { ok: true, messageId, threadId: bot.mainThreadId };
+}
+
+const browserExtBridge = createBrowserExtBridge({
+  db,
+  vault,
+  events,
+  recordAudit,
+  listBotsSummary: async () => (await listBots()).filter((b) => !b.hidden).map((b) => ({ slug: b.slug, name: b.name, label: b.label, mainThreadId: b.mainThreadId })),
+  sendBotMessage: ({ botSlug, text }) => sendBotText(botSlug, text),
+});
+const browserExtTools = createBrowserExtTools(browserExtBridge);
+const browserExtRoutes = createBrowserExtRoutes({
+  bridge: browserExtBridge,
+  send,
+  readBody,
+  requireJson,
+});
+
 const botTools = createBotTools({
   vault,
   async findBotByThread(threadId: string) {
@@ -1469,7 +1531,8 @@ const botTools = createBotTools({
       });
     } catch { /* best-effort audit */ }
   },
-  extra: async () => combineExtras((await projectsOn()) ? projectTools : null, routineProgressTools, memorySearchTools),
+  extra: async () => combineExtras((await projectsOn()) ? projectTools : null, routineProgressTools, memorySearchTools, browserExtTools),
+  getGuardrails: (botSlug: string) => guardrails.get(botSlug),
 });
 const vaultRoutes = createVaultRoutes({ vault, send, readBody, requireJson });
 const fileSnapshots = createFileSnapshots({
@@ -1606,7 +1669,7 @@ const botRoutes = () => (cachedBotRoutes ??= createBotRoutes({
   instructionsTarget,
   saveInstructions: syncAfter(saveInstructions),
   writeAgentsMd,
-  getSettings,
+  getSettings: async () => (await getSettings()) as Record<string, unknown>,
   t3rpc,
   withTimeout,
   botMapRead: () => botMap.read(),
@@ -1619,7 +1682,7 @@ const routineProgressRoutes = createRoutineProgressRoutes({
   getBot,
   listBots,
   records: () => routinePrefs.all(),
-  listTasks: async () => (await listScheduledTasks(await withTimeout(t3rpc(), 10_000, "T3 timed out"))).map(({ id, projectId, threadId, lastRunStatus }) => ({ id, projectId, threadId, lastRunStatus })),
+  listTasks: async () => (await listScheduledTasks(await withTimeout(t3rpc(), 10_000, "Pixza Engine timed out"))).map(({ id, projectId, threadId, lastRunStatus }) => ({ id, projectId, threadId, lastRunStatus })),
   localEnvironmentId,
   readBody,
 });
@@ -1669,26 +1732,147 @@ const clusterPeerRoutes = () => (cachedClusterPeerRoutes ??= createClusterPeerRo
   recordAudit,
   selfLabel: async () => {
     const desc = await localDescriptor().catch(() => null);
-    return { id: desc?.environmentId ?? "local", label: desc?.label ?? "Threebot" };
+    return { id: desc?.environmentId ?? "local", label: desc?.label ?? "Pixza Bot" };
   },
   send,
   readBody,
   requireJson,
 }));
+let cachedMcpService: ReturnType<typeof createMcpServers> | null = null;
+const mcpService = () => (cachedMcpService ??= createMcpServers({
+  rpc: async (tag, payload) => withTimeout((await withTimeout(t3rpc(), 10_000, "T3 timed out")).call(tag, payload), 15_000, "T3 timed out"),
+  envRpc: (environmentId, tag, payload) => environmentPool.call(environmentId, tag, payload, 15_000),
+  mcpTool: (tool, args) => t3Mcp.call(tool, args),
+  directMachines: async () => (await machines.list()).machines,
+  resolveIcons: createMcpIcons({ siteIcons }),
+}));
 let cachedMcpRoutes: ReturnType<typeof createMcpRoutes> | null = null;
 const mcpRoutes = () => (cachedMcpRoutes ??= createMcpRoutes({
-  mcp: createMcpServers({
-    rpc: async (tag, payload) => withTimeout((await withTimeout(t3rpc(), 10_000, "T3 timed out")).call(tag, payload), 15_000, "T3 timed out"),
-    envRpc: (environmentId, tag, payload) => environmentPool.call(environmentId, tag, payload, 15_000),
-    mcpTool: (tool, args) => t3Mcp.call(tool, args),
-    directMachines: async () => (await machines.list()).machines,
-    resolveIcons: createMcpIcons({ siteIcons }),
+  mcp: mcpService(),
+  events,
+  send,
+  readBody,
+  requireJson,
+}));
+let cachedMarketplaceRoutes: ReturnType<typeof createMarketplaceRoutes> | null = null;
+const marketplaceRoutes = () => (cachedMarketplaceRoutes ??= createMarketplaceRoutes({
+  marketplace: createMarketplace({
+    db,
+    appDir,
+    getBot,
+    listBots,
+    createBot,
+    mcp: mcpService(),
+    recordAudit,
   }),
   events,
   send,
   readBody,
   requireJson,
 }));
+const modelFailover = createModelFailover({
+  getGlobalPolicy: async () => normalizeFailoverPolicy(((await getSettings()) as Record<string, unknown>).failover),
+  getBotPolicy: async (botSlug) => {
+    const bot = await getBot(botSlug);
+    return bot && typeof bot.failover === "object" && bot.failover ? normalizeFailoverPolicy(bot.failover) : null;
+  },
+  switchThreadModel: async (threadId, target) => {
+    await environmentPool.dispatch(await environmentForThread(threadId), {
+      type: "thread.model-selection.set",
+      threadId,
+      modelSelection: { instanceId: target.provider, model: target.modelId },
+    });
+  },
+  dispatchContinuation: async (threadId, prompt) => {
+    await environmentPool.dispatch(await environmentForThread(threadId), {
+      type: "message.dispatch",
+      threadId,
+      messageId: randomUUID(),
+      text: prompt,
+      attachments: [],
+      createdBy: "agent",
+      creationSource: "server",
+      dispatchMode: { type: "queue_after_active" },
+    });
+  },
+  events,
+  recordAudit,
+});
+const failoverRoutes = createFailoverRoutes({
+  failover: modelFailover,
+  getSettings: async () => (await getSettings()) as Record<string, unknown>,
+  saveFailoverPolicy: async (policy: FailoverPolicy) => {
+    await withFileLock(settingsPath, async () => {
+      const current = await getSettings();
+      await writeJson(settingsPath, { ...current, failover: policy });
+    });
+  },
+  send,
+  readBody,
+  requireJson,
+});
+const taskQueue = createTaskQueue({
+  db,
+  dispatchTask: async (item) => {
+    const res = await sendBotText(item.botSlug, item.prompt);
+    if (!res.ok) throw new Error(res.error ?? "Bot is unavailable.");
+  },
+  events,
+  recordAudit,
+});
+taskQueue.recoverStaleRunning();
+const taskQueueRoutes = createTaskQueueRoutes({
+  queue: taskQueue,
+  send,
+  readBody,
+  requireJson,
+});
+const whatsappChannel = createWhatsAppChannel({
+  db,
+  appDir,
+  routeToBot: async ({ botSlug, text }) => {
+    const res = await sendBotText(botSlug, text);
+    if (!res.ok) throw new Error(res.error ?? "Bot unavailable");
+    return { reply: `Sent to ${botSlug}. Watch the reply in Pixza Bot.` };
+  },
+  botExists: (slug) => existsSync(path.join(cfg.botsRoot, slug, "bot.json")),
+  events,
+  recordAudit,
+});
+const extraChannels = createExtraChannels({
+  db,
+  appDir,
+  routeToBot: async ({ botSlug, text }) => {
+    const res = await sendBotText(botSlug, text);
+    if (!res.ok) throw new Error(res.error ?? "Bot unavailable");
+    return { reply: `Sent to ${botSlug}.` };
+  },
+  events,
+  recordAudit,
+});
+const multiAuth = createMultiAuth({ db, recordAudit });
+const pairing = createPairingService({ db, events, recordAudit });
+const guardrails = createGuardrailsService({ db, events, recordAudit });
+const channelRoutes = createChannelRoutes({
+  whatsapp: whatsappChannel,
+  extras: extraChannels,
+  send,
+  readBody,
+  requireJson,
+});
+const providerRoutes = createProviderRoutes({ send, readBody, requireJson });
+const auditRoutes = createAuditRoutes({ db, send });
+const guardrailRoutes = createGuardrailRoutes({ guardrails, send, readBody, requireJson });
+const multiAuthRoutes = createMultiAuthRoutes({ auth: multiAuth, send, readBody, requireJson });
+const pairingRoutes = createPairingRoutes({
+  pairing,
+  cookieName: COOKIE,
+  makeSession,
+  isHttps,
+  send,
+  readBody,
+  requireJson,
+});
 let cachedWebhookRoutes: ReturnType<typeof createWebhookRoutes> | null = null;
 const webhookRoutes = () => (cachedWebhookRoutes ??= createWebhookRoutes({
   webhookToken: process.env.THREEBOT_WEBHOOK_TOKEN?.trim() || undefined,
@@ -1728,6 +1912,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 403, { error: "cross-site request refused" });
     }
     if (await authRoutes.handle(req, res, url)) return;
+    if ((p === "/api/pairing/claim" || p === "/api/auth/login-multi" || p === "/api/scim/v2/Users")) {
+      if (await pairingRoutes.handle(req, res, url)) return;
+      if (await multiAuthRoutes.handle(req, res, url)) return;
+    }
     if (await webhookRoutes().handle(req, res, url)) return;
     // The Bots' own tool server: local callers with its bearer only, never the app's login.
     if (p === "/mcp/bot") return await handleMcpHttp(req, res, { tools: botTools, resolveAuth: resolveMcpAuth, readBody });
@@ -1748,6 +1936,16 @@ const server = http.createServer(async (req, res) => {
     if (await machineRoutes().handle(req, res, url)) return;
     if (await tailscaleServiceRoutes.handle(req, res, url)) return;
     if (await mcpRoutes().handle(req, res, url)) return;
+    if (await marketplaceRoutes().handle(req, res, url)) return;
+    if (await browserExtRoutes.handle(req, res, url)) return;
+    if (await failoverRoutes.handle(req, res, url)) return;
+    if (await taskQueueRoutes.handle(req, res, url)) return;
+    if (await channelRoutes.handle(req, res, url)) return;
+    if (await providerRoutes.handle(req, res, url)) return;
+    if (await auditRoutes.handle(req, res, url)) return;
+    if (await guardrailRoutes.handle(req, res, url)) return;
+    if (await pairingRoutes.handle(req, res, url)) return;
+    if (await multiAuthRoutes.handle(req, res, url)) return;
     const profileRoute = /^\/api\/profiles(?:\/([a-z][a-z0-9-]{0,31})(?:\/(restart))?)?$/.exec(p);
     // Settings → Beta → User profiles: while it's off, the default profile has no profiles at all.
     if ((profileRoute || p === "/api/profile-connections") && !(await profilesOn())) {
@@ -1945,6 +2143,7 @@ const server = http.createServer(async (req, res) => {
         if ("beta" in patch) next.beta = patchBeta(current.beta, patch.beta);
         if ("codingWork" in patch) next.codingWork = codingWorkPatch(patch.codingWork);
         if ("desktop" in patch) next.desktop = desktopPatch(patch.desktop);
+        if ("failover" in patch) next.failover = normalizeFailoverPolicy(patch.failover);
         if ("chatPermissions" in patch && typeof patch.chatPermissions !== "boolean") return send(res, 400, { error: "chatPermissions must be true or false" });
         if ("starReminderDismissed" in patch && typeof patch.starReminderDismissed !== "boolean") return send(res, 400, { error: "starReminderDismissed must be true or false" });
         await writeJson(settingsPath, next);
@@ -1957,6 +2156,28 @@ const server = http.createServer(async (req, res) => {
       });
     }
     if (p === "/api/vault" || p.startsWith("/api/vault/")) return await vaultRoutes.handle(req, res, url);
+    if (p === "/api/preview-vault-fill" && req.method === "POST") {
+      requireJson(req);
+      const body = await readBody(req);
+      const threadId = typeof body?.threadId === "string" ? body.threadId.trim() : "";
+      const tabId = typeof body?.tabId === "string" ? body.tabId.trim() : "";
+      const loginId = typeof body?.loginId === "string" ? body.loginId.trim() : "";
+      const field = body?.field === "username" ? "username" : "password";
+      if (!threadId || !tabId || !loginId) return send(res, 400, { error: "Missing threadId, tabId, or loginId." });
+      const login = await vault.get(loginId, { reveal: true });
+      if (!login || login.type !== "login") return send(res, 404, { error: "Saved login not found." });
+      const value = field === "username" ? login.username : login.password;
+      if (typeof value !== "string" || !value) return send(res, 400, { error: `This login has no ${field} saved.` });
+      const tabs = await listServerTabs(threadId);
+      const tab = tabs.find((t) => t.tabId === tabId);
+      if (!tab) return send(res, 404, { error: "Browser tab not found." });
+      const websites = repeatedValues(login, "website");
+      if (!websites.some((site) => matchesSite(tab.url, site))) {
+        return send(res, 403, { error: "Saved login site does not match this browser tab." });
+      }
+      await typeIntoTab({ threadId, tabId, text: value });
+      return send(res, 200, { ok: true, field }, { "cache-control": "no-store" });
+    }
     if (p === "/api/push" && req.method === "GET") {
       // With ?endpoint=, also whether the gateway holds this device's subscription (it may have refused it).
       const endpoint = url.searchParams.get("endpoint");
@@ -1972,7 +2193,7 @@ const server = http.createServer(async (req, res) => {
       const endpoint = (await readBody(req))?.endpoint;
       if (typeof endpoint !== "string" || !endpoint) return send(res, 400, { error: "This device has no push subscription." });
       const result = await pushStore.send({
-        title: "Threebot",
+        title: "Pixza Bot",
         body: "Test notification",
         tag: "test:notification",
         url: "/",
@@ -2103,13 +2324,15 @@ server.on("upgrade", async (req, socket, head) => {
     socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
     return socket.destroy();
   }
+  const url = new URL(req.url!, "http://x");
+  // The Chrome extension authenticates with its pairing token rather than browser cookies.
+  if (url.pathname === "/api/browser-ext/ws") return browserExtBridge.handleUpgrade(req, socket as Socket, head, url);
   // Browsers let any website open a WebSocket here and attach the Access cookie.
   if (!sameOriginRequest(req, originPolicy)) {
     console.warn(`refused cross-site WebSocket from ${String(req.headers.origin ?? "unknown").slice(0, 120)}`);
     socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     return socket.destroy();
   }
-  const url = new URL(req.url!, "http://x");
   if (url.pathname === "/api/voice/cloud/live") return liveDictationUpgrade(req, socket, head, url);
   return upgradeT3(req, socket, head, url, { authed, resolveEnvironment });
 });
@@ -2152,7 +2375,7 @@ async function selfNodeInfo(): Promise<{ id: string; label: string; url: string 
   const desc = await localDescriptor().catch(() => null);
   const access = await remoteAccess.status().catch(() => null);
   const url = access?.tailscale?.url ?? remoteAppOrigin(appUrl) ?? `http://127.0.0.1:${cfg.port}`;
-  return { id: desc?.environmentId ?? "local", label: desc?.label ?? "Threebot", url };
+  return { id: desc?.environmentId ?? "local", label: desc?.label ?? "Pixza Bot", url };
 }
 async function captureBotSnapshot(slug: string) {
   const bot = await getBot(slug);
@@ -2219,7 +2442,7 @@ const t3Mcp = createT3Mcp({ baseUrl: cfg.t3Url, token, file: path.join(appDir, "
 });
 async function machineFor(environmentId: string): Promise<Machine> {
   const machine = (await machines.list()).machines.find((candidate) => candidate.environmentId === environmentId && !candidate.local);
-  if (!machine) throw Object.assign(new Error("That machine isn't linked to this T3 Code."), { status: 404 });
+  if (!machine) throw Object.assign(new Error("That machine isn't linked to this Pixza Engine."), { status: 404 });
   return machine;
 }
 /** A remote thread read through T3's link: its latest messages, or the ones after `after`. */
@@ -2260,7 +2483,7 @@ function startMachineMonitor() {
     setTimeout(() => {
       void machines.autoPairEligible().then((upgraded) => {
         if (upgraded.length) {
-          console.log(`machines: auto-paired ${upgraded.map((u) => u.environmentId).join(", ")} via T3 peer links`);
+          console.log(`machines: auto-paired ${upgraded.map((u) => u.environmentId).join(", ")} via Pixza peer links`);
           events.emit("machines", { action: "paired" });
         }
       }).catch(() => {});
@@ -2329,6 +2552,50 @@ const pushNotifier = createPushNotifier({
   routines: { alerts: (taskId) => routinePrefs.get(taskId) },
 });
 if (!remoteOnly) pushNotifier.start();
+if (!remoteOnly) {
+  void taskQueue.drain().catch(() => {});
+  void whatsappChannel.start().catch(() => {});
+  void (async () => {
+    const prevRunStatus = new Map<string, string>();
+    while (true) {
+      try {
+        const client = await t3rpc();
+        await new Promise<void>((resolve, reject) => {
+          const stream = client.stream("orchestration.subscribeShell", { omitIdleSubagents: true }, (raw) => {
+            const ev = raw as { kind?: string; thread?: { id?: string; status?: string; activityRunStatus?: string } };
+            if (ev?.kind !== "thread.updated" || !ev.thread?.id) return;
+            const st = String(ev.thread.activityRunStatus ?? ev.thread.status ?? "");
+            const tid = ev.thread.id;
+            const prev = prevRunStatus.get(tid);
+            prevRunStatus.set(tid, st);
+            if (prev && ["running", "preparing", "starting", "waiting"].includes(prev) && st === "failed") {
+              void (async () => {
+                const bots = await listBots();
+                const owner = bots.find((b) => b.mainThreadId === tid);
+                const proj = (await client.call("orchestration.getThreadProjection", { threadId: tid }).catch(() => null)) as {
+                  runs?: Array<{ id?: string; errorMessage?: string }>;
+                  modelSelection?: { instanceId?: string; model?: string };
+                } | null;
+                const latestRun = proj?.runs?.at(-1);
+                const sel = proj?.modelSelection;
+                await modelFailover.observeTurnFailure({
+                  threadId: tid,
+                  runId: latestRun?.id ?? String(Date.now()),
+                  botSlug: owner?.slug ?? null,
+                  currentModel: sel?.instanceId && sel?.model ? { provider: sel.instanceId, modelId: sel.model } : null,
+                  errorText: String(latestRun?.errorMessage ?? "503 upstream error"),
+                });
+              })().catch(() => {});
+            }
+          });
+          stream.done.then(() => resolve(), reject);
+        });
+      } catch {
+        await new Promise((r) => setTimeout(r, 5_000));
+      }
+    }
+  })();
+}
 
 if (envTailnet) {
   if (!exposure.tailnetUsers.size) throw new Error("TAILNET_PORT needs TAILNET_USERS");
@@ -2336,12 +2603,20 @@ if (envTailnet) {
 }
 // Tailscale and Cloudflare links switched on in Settings come back with the gateway.
 if (!secondaryProfile) remoteAccess.boot().catch((e) => console.error("remote access", e));
+if (!secondaryProfile) {
+  void extraChannels.startEnabled().catch(() => {});
+  pairing.startRelay();
+}
 const pidFile = path.join(dataRoot, "gateway.pid");
 function stopGateway() {
   managedProfiles?.stop();
   environmentPool.closeAll();
   events.closeAll();
   remoteAccess.stop();
+  pairing.stopRelay();
+  void managedEngine.stop().catch(() => {});
+  void extraChannels.stopAll().catch(() => {});
+  void whatsappChannel.stop().catch(() => {});
   try { db.close(); } catch {}
   // Only our own PID: a newer gateway may already have written its own.
   if (!secondaryProfile) { try { if (readFileSync(pidFile, "utf8").trim() === String(process.pid)) unlinkSync(pidFile); } catch {} }
@@ -2350,7 +2625,7 @@ function stopGateway() {
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, stopGateway);
 if (!secondaryProfile && process.platform !== "win32") {
   process.on("SIGHUP", () => {
-    syncProfileGateways().catch((error) => console.error("Could not reload Threebot profiles:", error));
+    syncProfileGateways().catch((error) => console.error("Could not reload Pixza profiles:", error));
   });
 }
 onProfileDisconnect = stopGateway;
@@ -2364,8 +2639,8 @@ if (!secondaryProfile) {
   telemetry.start();
 }
 const onListening = () => {
-  console.log(`bot gateway on http://${cfg.host}:${cfg.port} → T3 ${cfg.t3Url}, bots in ${cfg.botsRoot}`);
-  syncProfileGateways().catch((error) => console.error("Could not start Threebot profiles:", error));
+  console.log(`pixza bot gateway on http://${cfg.host}:${cfg.port} → Pixza Engine ${cfg.t3Url}${managedEngine.managed ? " (auto-managed)" : ""}, bots in ${cfg.botsRoot}`);
+  syncProfileGateways().catch((error) => console.error("Could not start Pixza profiles:", error));
   // Windows restarts the gateway by PID (it has no service manager to ask), and `threebot profile`
   // finds it here to send SIGHUP elsewhere. A read-only home only costs those, so a failed write stays quiet.
   if (!secondaryProfile) {

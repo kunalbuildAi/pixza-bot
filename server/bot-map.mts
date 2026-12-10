@@ -68,14 +68,14 @@ export async function readBotMapThread(client: Pick<T3Client, "stream">, threadI
     return await new Promise<ThreadRead>((resolve, reject) => {
       let sequence = afterSequence;
       const messages = new Map<string, string>();
-      timer = setTimeout(() => reject(new Error("T3 thread read timed out")), READ_TIMEOUT_MS);
+      timer = setTimeout(() => reject(new Error("Pixza Engine thread read timed out")), READ_TIMEOUT_MS);
       stream = client.stream("orchestration.subscribeThread", {
         threadId, afterSequence, requestCompletionMarker: true, acceptBoundedSnapshot: false,
       }, (frame) => {
         if (frame.kind === "snapshot") {
           const rows = frame.projection?.turnItems ?? frame.projection?.visibleTurnItems;
           if (frame.hasMoreHistory || !Array.isArray(rows) || !Number.isSafeInteger(frame.snapshotSequence)) {
-            reject(new Error("T3 did not send a complete thread snapshot"));
+            reject(new Error("Pixza Engine did not send a complete thread snapshot"));
             return;
           }
           messages.clear();
@@ -88,7 +88,7 @@ export async function readBotMapThread(client: Pick<T3Client, "stream">, threadI
           resolve({ sequence, full: false, messages: Object.fromEntries(messages) });
         }
       });
-      void stream.done.then(() => reject(new Error("T3 ended the thread read before catch-up")), reject);
+      void stream.done.then(() => reject(new Error("Pixza Engine ended the thread read before catch-up")), reject);
     });
   } finally {
     clearTimeout(timer);

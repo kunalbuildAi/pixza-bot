@@ -29,7 +29,7 @@ function ScanLink({ url, divider }: { url: string; divider?: boolean }) {
   const onThisLink = new URL(url).origin === window.location.origin;
   return <div className={`items-center gap-3 px-5 pb-3.5 text-[12.5px] leading-5 text-muted ${divider ? "border-b border-line" : ""} ${onThisLink ? "hidden sm:flex" : "flex"}`}>
     <QrCode url={url} className="size-36" />
-    <p>Scan with your phone to open Threebot, then add it to your Home Screen.</p>
+    <p>Scan with your phone to open Pixza Bot, then add it to your Home Screen.</p>
   </div>;
 }
 
@@ -80,7 +80,7 @@ export function RemoteAccessPane() {
   else if (!ts.running) tsDesc = tsError
     ? <>Couldn't reach Tailscale. Start it, then check again.<span className="mt-1 block break-words font-mono text-[11.5px]">{tsError}</span></>
     : "Tailscale isn't running on this machine. Start it, then check again.";
-  else if (!ts.https) { tsDesc = "HTTPS certificates are off for your tailnet. Threebot needs them to work as an app on your phone."; tsAction = <Link href="https://login.tailscale.com/admin/dns">Turn on HTTPS</Link>; }
+  else if (!ts.https) { tsDesc = "HTTPS certificates are off for your tailnet. Pixza Bot needs them to work as an app on your phone."; tsAction = <Link href="https://login.tailscale.com/admin/dns">Turn on HTTPS</Link>; }
   else if (ts.enabled && ts.url) {
     tsDesc = <>{ts.serving === false ? "Tailscale isn't serving this link right now. Turn it off and on again." : `Only ${ts.users.join(", ")} can open it, from devices on your tailnet.`}<Address url={ts.url} /></>;
     tsAction = <Pill variant="soft" disabled={busy !== null} onClick={() => void act("tailscale", () => api.tailscale(false))}>{busy === "tailscale" ? "Turning off…" : "Turn off"}</Pill>;
@@ -105,7 +105,7 @@ export function RemoteAccessPane() {
   }
 
   return <>
-    <p className="mb-5 text-[13px] leading-5 text-muted">Open Threebot on your phone and other computers. Tailscale keeps it private to your own devices. A Cloudflare link works from anywhere and asks for a password.</p>
+    <p className="mb-5 text-[13px] leading-5 text-muted">Open Pixza Bot on your phone and other computers. Tailscale keeps it private to your own devices. A Cloudflare link works from anywhere and asks for a password.</p>
     {error && <p role="alert" className="mb-4 rounded-xl bg-danger/10 px-3.5 py-3 text-[13px] text-danger">{error}</p>}
     <Group title="Private · Tailscale">
       <Row title="Tailscale" desc={tsDesc}>
@@ -118,14 +118,14 @@ export function RemoteAccessPane() {
       </Row>}
     </Group>
     <Group title="Your own domain · Google sign-in">
-      <Row title="Cloudflare Access" desc={state.cloudflareAccess ? <>On. {state.cloudflareAccess.emails.join(", ")} can sign in with Google on your domain.{state.cloudflareAccess.url && <Address url={state.cloudflareAccess.url} />}</> : "Put Threebot on your own domain and sign in with Google instead of a password. Takes about 15 minutes in Cloudflare and Google."}>
+      <Row title="Cloudflare Access" desc={state.cloudflareAccess ? <>On. {state.cloudflareAccess.emails.join(", ")} can sign in with Google on your domain.{state.cloudflareAccess.url && <Address url={state.cloudflareAccess.url} />}</> : "Put Pixza Bot on your own domain and sign in with Google instead of a password. Takes about 15 minutes in Cloudflare and Google."}>
         {!state.cloudflareAccess && <Link href={ACCESS_GUIDE}>Guide</Link>}
       </Row>
       {state.cloudflareAccess?.url && <ScanLink url={state.cloudflareAccess.url} />}
     </Group>
     <Group title="Public link · Cloudflare">
       {passwordRow}
-      <Row title="Cloudflare link" desc={(tunnel.url ? undefined : tunnel.error ?? "A trycloudflare.com link with no account needed. It changes each time Threebot restarts.")}>
+      <Row title="Cloudflare link" desc={(tunnel.url ? undefined : tunnel.error ?? "A trycloudflare.com link with no account needed. It changes each time Pixza Bot restarts.")}>
         {tunnel.enabled
           ? <Pill variant="soft" disabled={busy !== null} onClick={() => void act("tunnel", () => api.tunnel(false))}>{busy === "tunnel" ? "Turning off…" : "Turn off"}</Pill>
           : <Pill disabled={busy !== null || !state.password.set} title={state.password.set ? undefined : "Set a password first"} onClick={() => void act("tunnel", () => api.tunnel(true))}>{busy === "tunnel" ? (tunnel.available ? "Starting…" : "Downloading cloudflared…") : "Turn on"}</Pill>}

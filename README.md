@@ -1,140 +1,132 @@
-<p align="center"><img src="docs/assets/threebot.png" width="128" alt="The Threebot ball" /></p>
+<p align="center"><img src="web/public/icon-192.png" width="112" alt="Pixza Bot" /></p>
 
-<h1 align="center">Threebot</h1>
+<h1 align="center">Pixza Bot</h1>
 
-<p align="center"><b>Your Bot is a T3 thread.</b><br />Open-source, self-hosted personal AI agents on T3 Code — a Grok Bot &amp; OpenClaw alternative on your own subscriptions or local models, with $0 markup.</p>
+<p align="center"><b>Self-hosted AI agent workspace with a native Pixza Engine, multi-provider CLI &amp; API harnesses, built-in Marketplace, side-by-side Browser Workspace, Chrome Companion extension, and Windows Desktop app.</b></p>
 
-<p align="center"><a href="https://threebot.dev/"><b>Website</b></a> · <a href="https://threebot.dev/docs/">Docs</a> · <a href="https://threebot.dev/llms.txt">llms.txt</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="https://t3.codes">T3 Code</a></p>
+<p align="center">
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#screenshots"><b>Screenshots</b></a> ·
+  <a href="#run-from-source"><b>Run from source</b></a> ·
+  <a href="spec.md">Spec</a> ·
+  <a href="feature.md">Feature Matrix</a> ·
+  <a href="docs/architecture.md">Architecture</a>
+</p>
 
-![The ball looking over the Threebot desktop app](docs/assets/hero.webp)
+![Pixza Bot Workspace Launchpad](docs/assets/screenshots/01-workspace.png)
 
-**Threebot** is an open-source, self-hosted personal AI agents app built on [T3 Code](https://github.com/pingdotgg/t3code). It's a self-hosted **Grok Bot replacement** and **OpenClaw alternative** that runs on your own machine using the AI subscriptions or local models you already pay for — with **$0 markup**.
+**Pixza Bot** is an open-source, self-hosted personal AI agents platform running a standalone **Native Pixza Engine** (`server/native/`) with zero dependency on external orchestration daemons. Run your Bots against your existing CLI agent subscriptions (**Codex**, **Claude Code**, **OpenCode**, **Hermes**, **Grok Build**, **Antigravity**, **Pi**, **Kiro**, **Cursor**, **Muse**) or direct Cloud &amp; Local APIs (**OpenAI**, **Anthropic**, **OpenRouter**, **xAI**, **DeepSeek**, **Groq**, **Together**, **Mistral**, **Ollama**, and OpenAI-compatible endpoints) on your own machine with **$0 markup**.
 
-Each Bot is a long-lived T3 thread with a face, plain Markdown memory, scheduled routines, an encrypted login vault, connected apps, multi-Bot Rooms, and an installable messaging app on your phone. Nothing new to pay for — Threebot doesn't resell AI; your Bots use the providers T3 Code already has.
+---
 
-| First the Bot | Then its thread, with the same face |
-|---|---|
-| ![Create New Bot](web/public/welcome/img/create.webp) | ![The same icon in T3 Code's sidebar](web/public/welcome/img/thread.webp) |
+## Screenshots
 
-| The desktop app | It asks on your phone |
-|---|---|
-| ![Ship's chat, subagents and details](web/public/welcome/img/desktop.webp) | ![A question with small Send and Not yet buttons](web/public/welcome/img/ask.webp) |
+### Agent Workspace &amp; Launchpad
+Centered agent launchpad with quick actions, side-by-side detail drawer, per-Bot spend caps, and live streaming progress pills.
 
-| Connect your apps | A vault for its logins |
-|---|---|
-| ![Connect apps with real logos](web/public/welcome/img/connect.webp) | ![The Vault](web/public/welcome/img/vault-logos.webp) |
+![Pixza Bot Workspace Launchpad](docs/assets/screenshots/01-workspace.png)
 
-| Routines | Choose the model |
-|---|---|
-| ![Do this every weekday at 8](web/public/welcome/img/routine-chat.webp) | ![Threebot's model selector](web/public/welcome/img/model-sheet.webp) |
+### Built-in Marketplace
+Install one-click Agent templates, STDIO/HTTP MCP app plugins (GitHub, Notion, Linear, Canva, Figma, Playwright, Slack), reusable skills, or add custom packages.
 
-The screens are real runs on sample data.
+![Pixza Bot Built-in Marketplace](docs/assets/screenshots/02-marketplace.png)
 
-## Threebot vs Grok Bot & OpenClaw
+### Models &amp; Providers Hub
+Auto-detects installed agent CLIs on your host (`Claude Code`, `Codex CLI`, `Hermes Agent`, `OpenCode`, and more), discovers live models across harnesses, and lets you configure cloud or local API keys in one place.
 
-| | Threebot | Grok Bot | OpenClaw |
-|---|---|---|---|
-| **Hosting & privacy** | Self-hosted on your Mac, Linux, or Windows machine; local folders, Markdown memory, and local SQLite in `~/.threebot` | Cloud-hosted by xAI | Self-hosted on your own machine or server |
-| **Models & pricing** | Bring your own T3 Code subscriptions (Claude, Codex, Cursor, Grok Build, OpenCode, Antigravity, Pi, etc.) or local models; $0 markup | Tied to xAI's hosted offering and billing | Bring your own API keys, supported subscription sign-ins, or local models |
-| **Underlying runtime** | Built directly on [T3 Code](https://t3.codes) — every Bot is a real T3 thread you can open, inspect, or take over anytime | Proprietary hosted agent backend | Standalone agent runtime |
-| **Memory & vault** | Plain Markdown (`MEMORY.md`, topic notes, shared memory) with `memory_search`, plus an AES-256-GCM Vault that fills website logins without exposing passwords to the model | Vendor-managed memory and connected accounts | Local workspace files and skill/provider config |
-| **Mobile & multi-machine** | Installable messaging PWA (Tailscale, Cloudflare Tunnel, or Cloudflare Access) with push deep links, Rooms, Needs You inbox, and linked T3 machines with failover | Hosted web / mobile app | Messaging channel bridges (Telegram, WhatsApp, Discord, etc.) and web UI |
-| **License** | MIT open source | Closed source | MIT open source |
+![Pixza Bot Models & Providers Hub](docs/assets/screenshots/03-providers.png)
 
-## Run it
+### Side-by-Side Browser Workspace &amp; Your Own Chrome Browser
+Open the docked or fullscreen Browser Workspace alongside chat with **Built-in | Chrome** switching, **Take control**, live Console &amp; Network inspector, Quick Apps, and encrypted Vault autofill — or pair the Chrome Side-Panel Extension directly with **your own Chrome browser** while keeping private credentials local.
 
-You need [T3 Code](https://t3.codes) on the same machine, with a provider signed in, and Node 22.18 or newer.
+![Pixza Bot Browser Workspace](docs/assets/screenshots/04-browser-workspace.png)
+
+---
+
+## Features
+
+### Native Pixza Engine &amp; Multi-Provider Harnesses
+- **Standalone native engine (`server/native/`)**: Built-in SQLite thread/message persistence, run execution, subagent delegation, tool activity telemetry, and clean process supervision without external T3 runtime dependencies.
+- **22 Providers &amp; Harnesses**:
+  - **Agent Runtimes &amp; CLIs**: Codex, Claude Code, OpenCode, Hermes Agent, Grok Build, Antigravity (`gemini-cli`), Pi, Kiro, Cursor Agent CLI, Muse Code.
+  - **Cloud &amp; Local APIs**: OpenAI, Anthropic, Google Gemini API, OpenRouter, xAI, DeepSeek, Groq, Together, Fireworks, Mistral, Ollama, and custom OpenAI-compatible endpoints.
+- **All Models Picker &amp; Instant Switching**: Browse models grouped by provider or across **All Models** from the composer workspace bar, with automatic CLI binary &amp; model cache discovery.
+- **Model Failover &amp; Task Queue**: Configure fallback provider chains (`server/model-failover.mts`) and background job queues (`server/task-queue.mts`) for resilient execution.
+
+### Browser Automation &amp; Your Own Chrome Browser
+- **Side-by-Side &amp; Fullscreen Browser Workspace**: Split dock next to any chat with Back / Forward / Reload navigation, URL bar, **New Tab** quick-launch app bookmarks, **Take control** mouse/keyboard handoff, and **Activity log / Console / Network** tabs.
+- **Built-in | Chrome Switcher**: Use an isolated local Chromium session or attach directly to **your own Chrome browser** via the unpacked Chrome Side-Panel Extension (`extensions/chrome/`), keeping local sessions and browsing private on your machine.
+- **Vault Autofill (`AES-256-GCM`)**: Bots can populate logins in the Browser Workspace through guarded Vault fill actions without exposing raw passwords in prompts or model logs.
+
+### Marketplace, MCP Servers &amp; Skills
+- **Built-in Catalog (`server/marketplace-catalog.mts`)**: Curated Agent templates, MCP server integrations, and portable Bot skills, plus custom plugin installation and one-click Bot creation.
+- **Cross-Harness Skills &amp; Instructions**: Per-Bot standing `INSTRUCTIONS.md`, `MEMORY.md` with topic notes &amp; `memory_search`, and portable Bot `.zip` export/import.
+
+### Multi-Bot Coordination, Routines &amp; Channels
+- **Bot Map &amp; Rooms**: Visual graph of Bots and multi-Bot Rooms with Roundtable and Panel coordination modes, `@` mentions, and inline approval cards.
+- **Routines &amp; Needs You Inbox**: Scheduled recurring runs with quiet `(pass)` status, run progress tracking, fuzzy command palette (`Ctrl+K` / `Cmd+K`), and unified Needs You approvals.
+- **Messaging &amp; Remote Access**: Installable PWA with push notifications, Telegram/WhatsApp/Slack/Discord channel bridge framework (`server/channels/`), Zero-Config Device Pairing (`server/pairing.mts`), and Tailscale / Cloudflare Tunnel support.
+
+### Desktop App, Guardrails &amp; Audit
+- **Windows Desktop App (`desktop-win/`)**: .NET WebView2 desktop shell + tray-capable launcher and supervisor (`server/desktop-supervisor.mts`, `windows/start-pixza.ps1`).
+- **Vault &amp; Spend Guardrails (`server/guardrails.mts`)**: Per-Bot exact-origin Vault matching, confirmation before password fill, daily token caps, and monthly USD caps.
+- **Multi-User Auth, RBAC &amp; Audit Export (`server/multi-auth.mts`, `server/routes/audit.mts`)**: Role-based access controls and JSON/CSV audit log export.
+
+---
+
+## Quick comparison
+
+| Capability | Pixza Bot | Hosted Cloud Agents |
+|---|---|---|
+| **Runtime &amp; data ownership** | 100% self-hosted on Windows, macOS, or Linux; local SQLite, Markdown memory, and local Vault in `~/.threebot` | Cloud-hosted; vendor-controlled storage |
+| **Providers &amp; pricing** | Bring your own Codex, Claude, OpenCode, Hermes, Gemini, API keys, or Ollama; $0 markup | Single-vendor billing / markup |
+| **Browser workflow** | Side-by-side Built-in Chromium + **Chrome Companion extension** using your own browser + live Inspector | Remote cloud browser or none |
+| **Extensibility** | Built-in Marketplace, STDIO/HTTP MCP servers, portable Skills, custom Rooms &amp; Routines | Proprietary plugins |
+| **License** | MIT open source | Closed source |
+
+---
+
+## Run from source
+
+Requires **Node.js `>= 22.18`**, at least one signed-in CLI harness (`claude`, `codex`, `opencode`, `hermes`) or API key, and (optional) `.NET 10 SDK` + WebView2 Runtime for the Windows desktop app.
 
 ```sh
-curl -fsSL https://threebot.dev/install.sh | sh
-threebot up
-```
-
-On Windows, download `Threebot-Setup-<version>.exe` from [releases](https://github.com/swk-tools/threebot/releases) for a one-click install with no admin prompt, or the portable bundle (`Threebot-<version>-win64.zip`): unzip it and double-click `Threebot.exe`. Both install into `%LOCALAPPDATA%\Programs\Threebot`, add Start Menu and Startup shortcuts, start the gateway and open the app; Node and the icon come with them. Or use PowerShell:
-
-```powershell
-irm https://raw.githubusercontent.com/swk-tools/threebot/main/install.ps1 | iex
-threebot up
-```
-
-The installer downloads the latest [release](https://github.com/swk-tools/threebot/releases), checks it against the release's SHA-256 sums and installs it in `~/.threebot`. `threebot up` asks T3 Code for a token, starts Threebot as a background service (launchd on macOS, systemd on Linux, the Startup folder on Windows) and prints its address, <http://127.0.0.1:3780>. Open it and create your first Bot.
-
-To use it on your phone, open **Settings → Remote access**:
-
-- **Tailscale**, one click: a private `https://…ts.net` link only you can open, from your own devices.
-- **Cloudflare**, one click after setting a password: a public `trycloudflare.com` link that works anywhere, with no Cloudflare account.
-- **Your own domain with Google sign-in**, through Cloudflare Access: [the guide](docs/cloudflare-access.md).
-
-**Settings → Updates** shows new releases and installs them, like T3 Code: it downloads and checks the new version, restarts the service, and goes back to the old one if the new one doesn't start. From a terminal, run `threebot update`. `threebot help` lists the other commands.
-
-**Settings → Usage stats** can share anonymous usage stats (versions, Bot and routine counts in ranges, and token counts per model). They are off unless you turn them on, and Settings shows the exact data before it's sent. [PRIVACY.md](PRIVACY.md) lists every field.
-
-Threebot listens on `127.0.0.1` by default, with no sign-in. [The self-hosting guide](docs/self-hosting.md) covers remote access and [separate user profiles](docs/self-hosting.md#user-profiles).
-
-### From source
-
-```sh
-git clone https://github.com/swk-tools/threebot.git
-cd threebot
+git clone https://github.com/kunalbuildAi/pixza-bot.git
+cd pixza-bot
 npm run setup
-
 cp .env.example .env
-t3 auth session issue --ttl 30d --label threebot --token-only   # paste into T3_TOKEN
 npm start
 ```
 
-If T3 Code isn't on port 3773, set `T3_URL` in `.env`. A checkout updates with `git pull && npm run setup`.
+Open **http://127.0.0.1:3780** in your browser. The Native Pixza Engine starts automatically on port `3773` alongside the gateway.
 
-A Bot is a T3 thread, so it runs on whatever T3 Code runs: Claude, Codex, Cursor, Grok Build, OpenCode, Antigravity, Muse Code, Pi, fx, ACP agents such as Hermes, and local models. See [docs/harnesses.md](docs/harnesses.md) for harness-specific MCP setup notes.
-
-## What's in it
-
-**On top of T3 Code**
-
-| In Threebot | In T3 Code |
-|---|---|
-| A Bot | A long-lived thread in its own project |
-| Subagents | T3 subagents and delegated threads (local or remote) |
-| Thread Groups | T3 Thread Groups across local and linked machines |
-| Routines | Scheduled tasks |
-| A Bot's computer | The T3 browser, with Take control |
-| The model in Bot details | Your T3 providers |
-
-Everything stays a normal T3 thread, so you can open any of it in T3 Code at any time.
-
-**Added by Threebot**
-
-- **Messaging PWA & mobile craft.** Installable phone and desktop app with themes, swipe-to-reply, left-edge swipe navigation, PWA Share Target ("Share to a Bot"), push notifications that deep-link straight to the pending card, partial-quote replies, and `@` mentions of your Bots.
-- **Needs You inbox & Command Palette (`Cmd+K`).** Unified attention inbox across all Bots, subagents, and failures with inline Approve, Deny, and Answer actions — plus a fuzzy `Cmd+K` launcher (`>` commands, switch model, run routine, or jump to any Bot, Room, or message).
-- **Rooms.** Multi-Bot group chats with Roundtable (sequential, cross-mentioning waves) and Panel (parallel) modes, inline approval/question cards, and file attachments.
-- **Multi-machine & failover.** Pair multiple machines over T3 Linked Environments or Tailscale, run Bots and delegated work across machines, hand off threads natively, group cross-machine work with T3 Thread Groups, and fail over Bots between synced Threebot nodes.
-- **Memory & search.** Per-Bot `MEMORY.md`, topic notes, deletion tombstones, and a shared memory file — with live snapshot budget warnings, optional automatic tidy routines, and a local read-only `memory_search` MCP tool.
-- **Routines.** Natural-language schedules, quiet `(pass)` runs when nothing needs attention, per-routine progress notes, and inline editing of title, prompt, and schedule.
-- **MCP servers & Skills.** Manage MCP servers with real logos and per-harness compatibility notes, inspect cross-harness Bot skills in Details › Skills, and export/import Bots as portable ZIP archives.
-- **Instructions.** Tell each Bot how to work in your own words, in Details › Instructions. Threebot keeps them apart from what it writes itself, and the Bot reads them at the start of every session. You can give a Bot its role when you create it, and a Bot can pass one to a helper it creates.
-- **Vault.** Encrypted logins Bots can collect via T3 secure requests and type into websites without reading the password.
-- **Connected apps.** Gmail, GitHub, Slack and the rest, powered by [Executor](https://executor.sh), if you run it.
-- **Independent Bots.** A Bot decides and acts on its own, then tells you what it did. It stops to ask only for what's yours to decide, like your money or your identity, and for anything on your Always Ask list. See [SECURITY.md](SECURITY.md).
-- **Projects (beta, off by default).** One live board for everything you are working on: projects, to-dos, your machines and what runs on each, repos, notes and links, split into areas like work and personal. Bots read and edit it with their own tools, every change appears on your screen as it happens, and every item has a link you can hand to a Bot. Switch it on in Settings → Beta.
-- **A tidy T3 sidebar (beta, off by default).** If you talk to your Bots in Threebot, their threads don't need to sit in T3 Code's active list. Switch on **Settle Bot threads in T3 Code** in Settings → Beta and Threebot settles each Bot thread, its subagents and its routines once they go quiet. A new message wakes a thread as usual, and it is settled again once it's quiet. Threads that are working, waiting on you, pinned, snoozed or watching a PR are left alone.
-- **Avatars.** Live weather ball (storms, aurora, a moon when asleep), 22 objects from [Open Bot Avatar](https://github.com/DominikScholz/open-bot-avatar) by Dominik Scholz, Bot-drawn custom vector objects, or animated [Petdex](https://petdex.dev) pets (opt-in browser picker, stored locally with the Bot).
-
-## How it works
-
-The browser app talks only to a small Node gateway, and the gateway talks to T3 Code. Each Bot is a plain folder with its config, memory, standing instructions, and library, paired with a T3 project and thread. For Projects, Rooms, Routine History, and the Audit Log, the gateway uses Node's built-in SQLite (`node:sqlite`, WAL mode, zero native dependencies), streaming gateway state updates to open pages over Server-Sent Events and proxying T3 Code threads over WebSockets. See [docs/architecture.md](docs/architecture.md).
+### Useful scripts
 
 ```sh
-npm run check   # web tests, build, server tests, fixture and asset checks
+npm start             # Start Native Pixza Engine + Web Gateway (http://127.0.0.1:3780)
+npm run desktop       # Launch via desktop supervisor
+npm run desktop:build # Publish Windows desktop binary (desktop-win/)
+npm run dev           # Run Vite dev server for frontend iteration
+npm run check         # Full suite: web tests, build, server tests, asset & fixture checks
 ```
 
-## Status
+### Chrome Companion Extension (Your Own Browser)
 
-Active open-source project with regular daily releases and contributors (currently `v0.1.40`, requires T3 Code 0.1.6 or later). T3's API still moves, so occasional adjustments follow T3 updates. See [ROADMAP.md](ROADMAP.md) for what's next and [CONTRIBUTING.md](CONTRIBUTING.md) to get involved — issues and pull requests are welcome.
+1. Open `chrome://extensions` in Google Chrome and enable **Developer mode**.
+2. Click **Load unpacked** and select `extensions/chrome/`.
+3. Pair with your local Pixza Bot gateway in **Settings → Computer** and switch the Browser panel between **Built-in** and **Chrome**.
 
-## Credits
+---
 
-Threebot stands on [T3 Code](https://t3.codes) ([GitHub](https://github.com/pingdotgg/t3code)), made by T3 Tools Inc. and [its contributors](https://github.com/pingdotgg/t3code/graphs/contributors). The threads, subagents, scheduled tasks, browser, secure requests and MCP tools are all theirs. Thank you.
+## Documentation
 
-Connected apps run through [Executor](https://executor.sh). The type is [Rubik](https://fonts.google.com/specimen/Rubik). The film's music is "House Vibes" by Alejandro Magaña from [Mixkit](https://mixkit.co), with sound effects from Pixabay, made with [HyperFrames](https://hyperframes.heygen.com). The full list, including every open source library, is in [NOTICE](NOTICE).
+- [Spec (`spec.md`)](spec.md)
+- [Feature Matrix (`feature.md`)](feature.md)
+- [System Architecture (`docs/architecture.md`)](docs/architecture.md)
+- [Self-Hosting Guide (`docs/self-hosting.md`)](docs/self-hosting.md)
+- [Harnesses &amp; MCP Setup (`docs/harnesses.md`)](docs/harnesses.md)
+- [Security (`SECURITY.md`)](SECURITY.md) &amp; [Privacy (`PRIVACY.md`)](PRIVACY.md)
 
-Threebot is an independent project, not affiliated with or endorsed by T3 Tools Inc. MIT licensed; see [LICENSE](LICENSE).
+## License
+
+MIT — see [LICENSE](LICENSE). Notice and third-party attributions are in [NOTICE](NOTICE).

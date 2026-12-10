@@ -115,6 +115,6 @@ test("Force stop sends the run that ignored Stop", async () => {
 test("without the T3 capability, Force stop points to T3 Code instead of offering a button", async () => {
   useApp.setState({ runtimeFeatures: { sideChats: false, threadForceStop: false }, threads: { main: shell("main") }, threadData: { main: { loaded: true, runs: { run: { id: "run", status: "running" } }, items: {}, requests: {}, subagents: {} } } });
   await act(async () => root.render(h(ForceStop, { threadId: "main", items: [stopItem({ unresponsiveAt: "2026-11-05T00:01:00Z" })], readOnly: false })));
-  assert.match(host.textContent, /from T3 Code/);
+  assert.match(host.textContent, /from Pixza Engine/);
   assert.equal(button("Force stop"), undefined);
 });

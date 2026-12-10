@@ -1111,11 +1111,11 @@ input.settings-input { height: 34px; }
 
 /* ===== Colour themes. The T3 palettes follow T3 Code's (MIT); AMOLED, Graphite and Midnight are ours. ===== */
 .dark[data-palette="amoled"] {
-  --bg-app: #000000; --bg-sidebar: #000000; --bg-chat: #000000; --bg-details: #050505; --bg-elevated: #121214;
-  --bg-hover: #ffffff0f; --bg-active: #ffffff17; --bg-card: #0e0e11; --bg-card-inner: #161619;
-  --bubble-bot: #141417; --bubble-user: #2a2a2e; --bubble-user-fg: #ffffff;
-  --fg: #f5f5f7; --fg-muted: #f5f5f7a6; --fg-faint: #f5f5f75e; --border: #ffffff14; --border-strong: #ffffff26;
-  --accent: #f5f5f7; --attention: #ff7ab8; --pill: #f5f5f7; --pill-fg: #000000; --pill-soft: #f5f5f71f; --shadow-pop: 0 0 0 0.5px #ffffff26, 0 16px 48px #000000cc;
+  --bg-app: #08090d; --bg-sidebar: #0b0d13; --bg-chat: #0f1118; --bg-details: #0b0d14; --bg-elevated: #171a24;
+  --bg-hover: #ffffff0e; --bg-active: #ffffff16; --bg-card: #12151e; --bg-card-inner: #1a1e29;
+  --bubble-bot: #161923; --bubble-user: #272b3a; --bubble-user-fg: #ffffff;
+  --fg: #f4f5f8; --fg-muted: #b3b8c6; --fg-faint: #6c7386; --border: #ffffff14; --border-strong: #ffffff26;
+  --accent: #f4f5f8; --attention: #f0a030; --pill: #f4f5f8; --pill-fg: #0b0d13; --pill-soft: #f4f5f81c; --shadow-pop: 0 0 0 0.5px #ffffff24, 0 18px 48px #000000cc;
 }
 .dark[data-palette="graphite"] {
   --bg-app: #121212; --bg-sidebar: #0e0e0e; --bg-chat: #121212; --bg-details: #121212; --bg-elevated: #1f1f1f;
@@ -1458,4 +1458,49 @@ select optgroup {
   /* The screen still follows the finger; nothing else moves with it. */
   .app-shell[data-edge-swipe] > .edge-underlay,
   .app-shell[data-edge-swipe] .mobile-home { transform: none !important; }
+}
+
+/* ---------- OpenBot-style Workspace Launchpad & Split Browser Dock ---------- */
+.workspace-brand-mark {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--bg-elevated)), var(--bg-card));
+  border: 1px solid var(--border-strong);
+}
+
+.bot-row-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.workspace-hero-avatar {
+  background: radial-gradient(circle at top, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%), var(--bg-elevated);
+}
+
+.workspace-quick-card {
+  box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
+}
+
+.workspace-quick-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.45);
+}
+
+.composer-workspace-bar {
+  background: color-mix(in srgb, var(--bg-card) 55%, transparent);
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+
+.browser-dock-pane {
+  animation: obPanelIn 160ms ease-out;
+}
+
+@keyframes obPanelIn {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
 }

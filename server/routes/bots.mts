@@ -149,8 +149,8 @@ export function createBotRoutes({
     if (frequency !== "off" && frequency !== "weekly" && frequency !== "nightly") return send(res, 400, { error: "frequency must be off, weekly or nightly" });
     if (bot.environmentId !== "local") return send(res, 409, { error: "Memory tidy is only available for Bots on this machine." });
     if (!bot.projectId || !bot.mainThreadId) return send(res, 409, { error: "This Bot needs a main conversation first." });
-    const client = await withTimeout(t3rpc(), 10_000, "T3 timed out");
-    const projection = await withTimeout(client.call("orchestration.getThreadProjection", { threadId: bot.mainThreadId }), 15_000, "T3 timed out") as { thread?: { modelSelection?: unknown } } | null;
+    const client = await withTimeout(t3rpc(), 10_000, "Pixza Engine timed out");
+    const projection = await withTimeout(client.call("orchestration.getThreadProjection", { threadId: bot.mainThreadId }), 15_000, "Pixza Engine timed out") as { thread?: { modelSelection?: unknown } } | null;
     const modelSelection = projection?.thread?.modelSelection ?? bot.model;
     if (!modelSelection) return send(res, 409, { error: "Pick a model for this Bot first." });
     const result = await setMemoryTidy({ client, bot, frequency: frequency as MemoryTidyFrequency, modelSelection });
